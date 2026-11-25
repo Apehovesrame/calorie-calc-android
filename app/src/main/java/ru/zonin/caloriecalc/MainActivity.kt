@@ -4,23 +4,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import ru.zonin.caloriecalc.ui.CalorieCalcApp
 
 /**
- * Главная Activity приложения «Сервис расчета калорийности блюд» (CalorieCalc).
+ * Главная Activity приложения «Сервис расчёта калорийности блюд» (CalorieCalc).
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val appContainer = (application as CalorieCalcApplication).container
         setContent {
-            MaterialTheme {
-                Surface {
-                    Text(text = "CalorieCalc")
-                }
-            }
+            CalorieCalcApp(repository = appContainer.repository)
         }
     }
 }

@@ -1,0 +1,471 @@
+package ru.zonin.caloriecalc.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
+import ru.zonin.caloriecalc.data.local.entity.DailyNutritionRow
+import ru.zonin.caloriecalc.domain.calculator.BmiCategory
+import ru.zonin.caloriecalc.domain.calculator.BmiResult
+import ru.zonin.caloriecalc.ui.theme.LocalNutritionColors
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Дуговой индикатор прогресса суточной калорийности на базе Compose Canvas.
+ */
+@Composable
+fun CalorieArcGauge(
+    consumedKcal: Int,
+    targetKcal: Int,
+    modifier: Modifier = Modifier
+) {
+    val nutritionColors = LocalNutritionColors.current
+    val safeTarget = targetKcal.coerceAtLeast(1)
+    val ratio = (consumedKcal.toFloat() / safeTarget.toFloat()).coerceIn(0f, 1.25f)
+    val animatedSweep by animateFloatAsState(
+        targetValue = (ratio.coerceAtMost(1f)) * 240f,
+        animationSpec = tween(durationMillis = 600),
+        label = "calorie_arc"
+    )
+    val overLimit = consumedKcal > safeTarget
+    val arcColor = if (overLimit) nutritionColors.danger else nutritionColors.calories
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val remaining = safeTarget - consumedKcal
+
+    Box(
+        modifier = modifier.size(168.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(156.dp)) {
+            val stroke = 14.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(
+                color = trackColor,
+                startAngle = 150f,
+                sweepAngle = 240f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = arcColor,
+                startAngle = 150f,
+                sweepAngle = animatedSweep,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "$consumedKcal",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "из $safeTarget ккал",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (remaining >= 0) "Осталось $remaining" else "Превышение ${-remaining}",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (remaining >= 0) nutritionColors.positive else nutritionColors.danger,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+/**
+ * Компактная полоса прогресса макронутриента (Белки / Жиры / Углеводы).
+ */
+@Composable
+fun MacroProgressBar(
+    label: String,
+    consumedG: Double,
+    targetG: Int,
+    barColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val safeTarget = targetG.coerceAtLeast(1)
+    val fraction by animateFloatAsState(
+        targetValue = (consumedG.toFloat() / safeTarget.toFloat()).coerceIn(0f, 1f),
+        animationSpec = tween(500),
+        label = "macro_$label"
+    )
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "${consumedG.roundToInt()}/$safeTarget г",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(barColor)
+            )
+        }
+    }
+}
+
+/**
+ * Визуальная шкала ИМТ по классификации ВОЗ с индикатором текущего значения пользователя.
+ */
+@Composable
+fun BmiScaleCard(
+    bmiResult: BmiResult,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNutritionColors.current
+    val badgeColor = when (bmiResult.category) {
+        BmiCategory.NORMAL -> colors.positive
+        BmiCategory.UNDERWEIGHT, BmiCategory.OVERWEIGHT -> colors.warning
+        else -> colors.danger
+    }
+    val markerFraction = ((bmiResult.bmi.toFloat() - 14f) / (40f - 14f)).coerceIn(0.02f, 0.98f)
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Индекс массы тела (ИМТ)",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = bmiResult.category.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = badgeColor,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = badgeColor.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = String.format("%.1f", bmiResult.bmi),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = badgeColor,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Цветная шкала сегментов ВОЗ
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                ) {
+                    Box(modifier = Modifier.weight(4.5f).height(10.dp).background(colors.protein))
+                    Box(modifier = Modifier.weight(6.5f).height(10.dp).background(colors.positive))
+                    Box(modifier = Modifier.weight(5.0f).height(10.dp).background(colors.warning))
+                    Box(modifier = Modifier.weight(10.0f).height(10.dp).background(colors.danger))
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(markerFraction)
+                        .height(16.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface)
+                            .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("14", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("18.5", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("25", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("30", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("40+", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Здоровый вес для вашего роста: ${bmiResult.minIdealWeightKg} – ${bmiResult.maxIdealWeightKg} кг",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = bmiResult.category.advice,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+/**
+ * Столбчатый график дневной калорийности за период с пунктирной линией нормы.
+ */
+@Composable
+fun CalorieHistoryBarChart(
+    rows: List<DailyNutritionRow>,
+    targetCalories: Int,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNutritionColors.current
+    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+    val ordered = rows.sortedBy { it.dateIso }
+    val maxVal = max(
+        targetCalories.toFloat() * 1.15f,
+        (ordered.maxOfOrNull { it.totalCalories.toFloat() } ?: 2000f) * 1.1f
+    ).coerceAtLeast(1000f)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (ordered.isEmpty()) {
+            Text(
+                text = "Нет данных за выбранный период",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .padding(vertical = 8.dp)
+        ) {
+            val targetY = size.height * (1f - (targetCalories.toFloat() / maxVal))
+            drawLine(
+                color = colors.warning,
+                start = Offset(0f, targetY),
+                end = Offset(size.width, targetY),
+                strokeWidth = 2.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
+            )
+
+            val slotWidth = size.width / ordered.size.coerceAtLeast(1)
+            val barWidth = (slotWidth * 0.55f).coerceAtMost(28.dp.toPx())
+
+            ordered.forEachIndexed { index, row ->
+                val barHeight = (row.totalCalories.toFloat() / maxVal) * size.height
+                val left = index * slotWidth + (slotWidth - barWidth) / 2f
+                val top = size.height - barHeight
+                val barColor = if (row.totalCalories > targetCalories * 1.05) {
+                    colors.danger
+                } else {
+                    colors.calories
+                }
+                drawRoundRect(
+                    color = surfaceVariant,
+                    topLeft = Offset(left, 0f),
+                    size = Size(barWidth, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                )
+                drawRoundRect(
+                    color = barColor,
+                    topLeft = Offset(left, top),
+                    size = Size(barWidth, barHeight.coerceAtLeast(4f)),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val displayed = if (ordered.size <= 7) ordered else listOf(ordered.first(), ordered[ordered.size / 2], ordered.last())
+            displayed.forEach { row ->
+                Text(
+                    text = row.dateIso.takeLast(5),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Линейный график динамики веса на основе замеров тела.
+ */
+@Composable
+fun WeightTrendChart(
+    measurements: List<BodyMeasurementEntity>,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNutritionColors.current
+    val ordered = measurements.sortedBy { it.dateIso }
+    if (ordered.size < 2) {
+        Text(
+            text = "Добавьте не менее двух замеров веса для построения графика динамики.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier
+        )
+        return
+    }
+
+    val minW = (ordered.minOf { it.weightKg } - 1.5).toFloat()
+    val maxW = (ordered.maxOf { it.weightKg } + 1.5).toFloat()
+    val range = (maxW - minW).coerceAtLeast(1f)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(130.dp)
+                .padding(horizontal = 8.dp, vertical = 10.dp)
+        ) {
+            val path = Path()
+            val stepX = size.width / (ordered.size - 1).coerceAtLeast(1)
+            val points = ordered.mapIndexed { idx, item ->
+                val x = idx * stepX
+                val y = size.height * (1f - ((item.weightKg.toFloat() - minW) / range))
+                Offset(x, y)
+            }
+            points.forEachIndexed { idx, pt ->
+                if (idx == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+            }
+            drawPath(
+                path = path,
+                color = colors.protein,
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            )
+            points.forEach { pt ->
+                drawCircle(color = colors.protein, radius = 5.dp.toPx(), center = pt)
+                drawCircle(color = Color.White, radius = 2.dp.toPx(), center = pt)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "${ordered.first().dateIso.takeLast(5)} (${ordered.first().weightKg} кг)",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "${ordered.last().dateIso.takeLast(5)} (${ordered.last().weightKg} кг)",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.protein
+            )
+        }
+    }
+}
+
+/**
+ * Компактная плашка с одним числом КБЖУ.
+ */
+@Composable
+fun MacroPill(
+    prefix: String,
+    value: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = accentColor.copy(alpha = 0.14f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = "$prefix: $value",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
