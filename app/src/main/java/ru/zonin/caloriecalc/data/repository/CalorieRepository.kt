@@ -1,0 +1,557 @@
+package ru.zonin.caloriecalc.data.repository
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import ru.zonin.caloriecalc.data.export.ReportExporter
+import ru.zonin.caloriecalc.data.local.CalorieDatabase
+import ru.zonin.caloriecalc.data.local.PasswordHasher
+import ru.zonin.caloriecalc.data.local.SeedData
+import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
+import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
+import ru.zonin.caloriecalc.data.local.entity.DailyNutritionRow
+import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
+import ru.zonin.caloriecalc.data.local.entity.ProductEntity
+import ru.zonin.caloriecalc.data.local.entity.ProductWithCategory
+import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
+import ru.zonin.caloriecalc.data.local.entity.RecipeFullDetails
+import ru.zonin.caloriecalc.data.local.entity.RecipeIngredientEntity
+import ru.zonin.caloriecalc.data.local.entity.RecipeWithCategory
+import ru.zonin.caloriecalc.data.local.entity.UserEntity
+import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
+import ru.zonin.caloriecalc.data.preferences.AppPreferences
+import ru.zonin.caloriecalc.data.preferences.AppSettings
+import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
+import ru.zonin.caloriecalc.data.remote.RetrofitProvider
+import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
+import ru.zonin.caloriecalc.domain.calculator.NutritionSummary
+import ru.zonin.caloriecalc.domain.model.ActivityLevel
+import ru.zonin.caloriecalc.domain.model.AppThemeMode
+import ru.zonin.caloriecalc.domain.model.CategoryType
+import ru.zonin.caloriecalc.domain.model.DataSourceMode
+import ru.zonin.caloriecalc.domain.model.DiaryItemType
+import ru.zonin.caloriecalc.domain.model.FitnessGoal
+import ru.zonin.caloriecalc.domain.model.Gender
+import ru.zonin.caloriecalc.domain.model.MealType
+import ru.zonin.caloriecalc.domain.model.UserRole
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+/**
+ * Сводка количества строк в таблицах базы данных SQLite для панели администратора.
+ */
+data class DatabaseStats(
+    val usersCount: Int,
+    val categoriesCount: Int,
+    val productsCount: Int,
+    val recipesCount: Int,
+    val diaryEntriesCount: Int
+)
+
+/**
+ * Результат выполнения безопасного SQL `SELECT`-запроса в инспекторе администратора.
+ */
+data class SqlQueryResult(
+    val columns: List<String> = emptyList(),
+    val rows: List<List<String>> = emptyList(),
+    val error: String? = null
+)
+
+/**
+ * Единый репозиторий данных приложения CalorieCalc.
+ *
+ * Инкапсулирует работу с локальной базой Room (SQLite), настройками DataStore,
+ * экспортом PDF/CSV-отчётов и заделом под интеграцию с Spring Boot REST API (PostgreSQL).
+ */
+class CalorieRepository(
+    private val database: CalorieDatabase,
+    private val preferences: AppPreferences,
+    private val reportExporter: ReportExporter
+) {
+    private val userDao = database.userDao()
+    private val categoryDao = database.categoryDao()
+    private val productDao = database.productDao()
+    private val recipeDao = database.recipeDao()
+    private val diaryDao = database.diaryDao()
+    private val trackingDao = database.healthTrackingDao()
+    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+    val settingsFlow: Flow<AppSettings> = preferences.settingsFlow
+
+    /** Инициализирует стартовые данные при первом запуске. */
+    suspend fun ensureSeeded() {
+        SeedData.populateIfEmpty(database)
+    }
+
+    // --- Авторизация и профиль ---
+
+    fun observeUser(userId: Long): Flow<UserEntity?> = userDao.observeUserById(userId)
+
+    fun observeAllUsers(): Flow<List<UserEntity>> = userDao.observeAllUsers()
+
+    suspend fun login(email: String, password: String): Result<UserEntity> {
+        val user = userDao.findByEmail(email.trim())
+            ?: return Result.failure(IllegalArgumentException("Пользователь с таким email не найден"))
+        if (!user.isActive) {
+            return Result.failure(IllegalStateException("Учётная запись заблокирована администратором"))
+        }
+        if (user.passwordHash != PasswordHasher.sha256(password)) {
+            return Result.failure(IllegalArgumentException("Неверный пароль"))
+        }
+        preferences.setCurrentUserId(user.id)
+        return Result.success(user)
+    }
+
+    suspend fun quickDemoLogin(role: UserRole): Result<UserEntity> {
+        val email = if (role == UserRole.ADMIN) "admin@caloriecalc.ru" else "m.zonin@mail.ru"
+        val user = userDao.findByEmail(email)
+            ?: return Result.failure(IllegalStateException("Демо-пользователь не найден"))
+        if (!user.isActive) {
+            userDao.updateUserRoleAndStatus(user.id, user.role, isActive = true)
+        }
+        preferences.setCurrentUserId(user.id)
+        return Result.success(user)
+    }
+
+    suspend fun register(email: String, password: String, fullName: String): Result<UserEntity> {
+        val cleanEmail = email.trim()
+        if (userDao.findByEmail(cleanEmail) != null) {
+            return Result.failure(IllegalArgumentException("Email уже зарегистрирован"))
+        }
+        val newUser = UserEntity(
+            email = cleanEmail,
+            passwordHash = PasswordHasher.sha256(password),
+            fullName = fullName.trim(),
+            role = UserRole.USER,
+            onboardingCompleted = false,
+            isActive = true,
+            createdAtIso = LocalDate.now().toString()
+        )
+        val id = userDao.insertUser(newUser)
+        val created = newUser.copy(id = id)
+        preferences.setCurrentUserId(id)
+        return Result.success(created)
+    }
+
+    suspend fun logout() {
+        preferences.setCurrentUserId(null)
+    }
+
+    suspend fun deleteAccount(userId: Long) {
+        userDao.deleteUserById(userId)
+        preferences.setCurrentUserId(null)
+    }
+
+    suspend fun saveOnboardingAndCalculateTargets(
+        userId: Long,
+        gender: Gender,
+        birthDateIso: String,
+        heightCm: Int,
+        weightKg: Double,
+        targetWeightKg: Double,
+        goal: FitnessGoal,
+        activityLevel: ActivityLevel
+    ): UserEntity? {
+        val existing = userDao.findById(userId) ?: return null
+        val ageYears = NutritionCalculator.calculateAgeYears(birthDateIso)
+        val targets = NutritionCalculator.calculateDailyTargets(
+            gender = gender,
+            ageYears = ageYears,
+            heightCm = heightCm,
+            weightKg = weightKg,
+            activityLevel = activityLevel,
+            goal = goal
+        )
+        val updated = existing.copy(
+            gender = gender,
+            birthDateIso = birthDateIso,
+            heightCm = heightCm,
+            weightKg = weightKg,
+            targetWeightKg = targetWeightKg,
+            goal = goal,
+            activityLevel = activityLevel,
+            dailyCaloriesTarget = targets.caloriesTarget,
+            proteinTargetG = targets.proteinTargetG,
+            fatTargetG = targets.fatTargetG,
+            carbsTargetG = targets.carbsTargetG,
+            waterTargetMl = targets.waterTargetMl,
+            onboardingCompleted = true
+        )
+        userDao.updateUser(updated)
+        trackingDao.insertMeasurement(
+            BodyMeasurementEntity(
+                userId = userId,
+                dateIso = LocalDate.now().toString(),
+                weightKg = weightKg
+            )
+        )
+        return updated
+    }
+
+    suspend fun updateManualMacroTargets(
+        userId: Long,
+        caloriesTarget: Int,
+        proteinTargetG: Int,
+        fatTargetG: Int,
+        carbsTargetG: Int,
+        waterTargetMl: Int
+    ) {
+        val existing = userDao.findById(userId) ?: return
+        userDao.updateUser(
+            existing.copy(
+                dailyCaloriesTarget = caloriesTarget,
+                proteinTargetG = proteinTargetG,
+                fatTargetG = fatTargetG,
+                carbsTargetG = carbsTargetG,
+                waterTargetMl = waterTargetMl
+            )
+        )
+    }
+
+    suspend fun updateMealDistribution(userId: Long, distribution: Map<MealType, Int>) {
+        val existing = userDao.findById(userId) ?: return
+        val spec = MealType.entries.joinToString(",") { "${it.name}:${distribution[it] ?: it.defaultPercent}" }
+        userDao.updateUser(existing.copy(mealDistributionSpec = spec))
+    }
+
+    fun parseMealDistribution(spec: String): Map<MealType, Int> {
+        val parsed = spec.split(",").mapNotNull { part ->
+            val chunks = part.split(":")
+            if (chunks.size == 2) {
+                val type = runCatching { MealType.valueOf(chunks[0]) }.getOrNull()
+                val pct = chunks[1].toIntOrNull()
+                if (type != null && pct != null) type to pct else null
+            } else null
+        }.toMap()
+        return MealType.entries.associateWith { parsed[it] ?: it.defaultPercent }
+    }
+
+    // --- Настройки ---
+
+    suspend fun setThemeMode(mode: AppThemeMode) = preferences.setThemeMode(mode)
+
+    suspend fun setDataSourceConfig(mode: DataSourceMode, baseUrl: String) =
+        preferences.setDataSourceConfig(mode, baseUrl)
+
+    suspend fun updateNotifications(notifications: NotificationPreferences) =
+        preferences.updateNotifications(notifications)
+
+    /** Проверяет доступность Spring Boot REST API по заданному URL. */
+    suspend fun testSpringBackendConnection(baseUrl: String): Result<String> {
+        return runCatching {
+            val api = RetrofitProvider.createApi(baseUrl)
+            val response = api.getProducts()
+            if (response.isSuccessful) {
+                "Сервер Spring доступен (HTTP ${response.code()})"
+            } else {
+                "Сервер ответил со статусом HTTP ${response.code()}"
+            }
+        }
+    }
+
+    // --- Категории и продукты ---
+
+    fun observeCategories(type: CategoryType): Flow<List<CategoryEntity>> =
+        categoryDao.observeByType(type)
+
+    fun observeProducts(query: String, categoryId: Long?): Flow<List<ProductWithCategory>> =
+        productDao.observeProducts(query, categoryId)
+
+    suspend fun saveProduct(product: ProductEntity): Long =
+        productDao.insertProduct(product)
+
+    suspend fun updateProduct(product: ProductEntity) =
+        productDao.updateProduct(product)
+
+    suspend fun deleteProduct(productId: Long) =
+        productDao.deleteProductById(productId)
+
+    suspend fun addCategory(name: String, type: CategoryType): Long =
+        categoryDao.insertCategory(CategoryEntity(name = name.trim(), type = type))
+
+    // --- Рецепты и конструктор блюд ---
+
+    fun observeRecipes(
+        query: String,
+        categoryId: Long?,
+        userId: Long,
+        onlyFavorites: Boolean,
+        onlyMine: Boolean,
+        includeAllForAdmin: Boolean
+    ): Flow<List<RecipeWithCategory>> = recipeDao.observeRecipes(
+        query = query,
+        categoryId = categoryId,
+        userId = userId,
+        onlyFavorites = onlyFavorites,
+        onlyMine = onlyMine,
+        includeAllForAdmin = includeAllForAdmin
+    )
+
+    fun observeRecipeDetails(recipeId: Long): Flow<RecipeFullDetails?> =
+        recipeDao.observeRecipeFullDetails(recipeId)
+
+    suspend fun toggleRecipeFavorite(recipeId: Long, currentFavorite: Boolean) {
+        recipeDao.setFavorite(recipeId, !currentFavorite)
+    }
+
+    suspend fun deleteRecipe(recipeId: Long) {
+        recipeDao.deleteRecipeById(recipeId)
+    }
+
+    /**
+     * Сохраняет новый или редактируемый рецепт с автоматическим пересчётом КБЖУ.
+     */
+    suspend fun saveRecipeFromBuilder(
+        existingRecipeId: Long?,
+        name: String,
+        description: String,
+        categoryId: Long,
+        authorUserId: Long,
+        servingsCount: Int,
+        cookingTimeMin: Int,
+        isSystem: Boolean,
+        ingredients: List<Pair<ProductEntity, Double>>
+    ): Long {
+        val calcPairs = ingredients.map { (product, grams) ->
+            NutritionSummary(
+                calories = product.caloriesPer100g,
+                protein = product.proteinPer100g,
+                fat = product.fatPer100g,
+                carbs = product.carbsPer100g,
+                fiber = product.fiberPer100g
+            ) to grams
+        }
+        val nutrition = NutritionCalculator.calculateRecipeNutrition(calcPairs, servingsCount)
+
+        val entity = RecipeEntity(
+            id = existingRecipeId ?: 0L,
+            name = name.trim(),
+            description = description.trim(),
+            categoryId = categoryId,
+            authorUserId = authorUserId,
+            isSystem = isSystem,
+            isFavorite = false,
+            servingsCount = servingsCount.coerceAtLeast(1),
+            cookingTimeMin = cookingTimeMin.coerceAtLeast(1),
+            totalWeightG = nutrition.total.weightGrams,
+            totalCalories = nutrition.total.calories,
+            totalProtein = nutrition.total.protein,
+            totalFat = nutrition.total.fat,
+            totalCarbs = nutrition.total.carbs
+        )
+        val recipeId = recipeDao.insertRecipe(entity)
+        recipeDao.deleteIngredientsForRecipe(recipeId)
+        recipeDao.insertIngredients(
+            ingredients.map { (product, grams) ->
+                RecipeIngredientEntity(
+                    recipeId = recipeId,
+                    productId = product.id,
+                    weightGrams = grams
+                )
+            }
+        )
+        return recipeId
+    }
+
+    // --- Дневник питания и история приёмов пищи ---
+
+    fun observeDiaryForDate(userId: Long, dateIso: String): Flow<List<DiaryEntryEntity>> =
+        diaryDao.observeEntriesForDate(userId, dateIso)
+
+    fun observeDailySummaries(
+        userId: Long,
+        startDateIso: String,
+        endDateIso: String
+    ): Flow<List<DailyNutritionRow>> =
+        diaryDao.observeDailySummariesInRange(userId, startDateIso, endDateIso)
+
+    fun observeEntriesInRange(
+        userId: Long,
+        startDateIso: String,
+        endDateIso: String
+    ): Flow<List<DiaryEntryEntity>> =
+        diaryDao.observeEntriesInRange(userId, startDateIso, endDateIso)
+
+    suspend fun addProductToDiary(
+        userId: Long,
+        dateIso: String,
+        mealType: MealType,
+        product: ProductEntity,
+        weightGrams: Double
+    ) {
+        val calc = NutritionCalculator.calculateFoodPortion(
+            caloriesPer100g = product.caloriesPer100g,
+            proteinPer100g = product.proteinPer100g,
+            fatPer100g = product.fatPer100g,
+            carbsPer100g = product.carbsPer100g,
+            fiberPer100g = product.fiberPer100g,
+            weightGrams = weightGrams
+        )
+        diaryDao.insertEntry(
+            DiaryEntryEntity(
+                userId = userId,
+                dateIso = dateIso,
+                timeHhMm = LocalTime.now().format(timeFormatter),
+                mealType = mealType,
+                itemType = DiaryItemType.PRODUCT,
+                productId = product.id,
+                itemName = product.name,
+                weightGrams = calc.weightGrams,
+                calories = calc.calories,
+                protein = calc.protein,
+                fat = calc.fat,
+                carbs = calc.carbs
+            )
+        )
+    }
+
+    suspend fun addRecipeToDiary(
+        userId: Long,
+        dateIso: String,
+        mealType: MealType,
+        recipe: RecipeEntity,
+        weightGrams: Double
+    ) {
+        val safeTotalWeight = recipe.totalWeightG.coerceAtLeast(1.0)
+        val factor = weightGrams / safeTotalWeight
+        diaryDao.insertEntry(
+            DiaryEntryEntity(
+                userId = userId,
+                dateIso = dateIso,
+                timeHhMm = LocalTime.now().format(timeFormatter),
+                mealType = mealType,
+                itemType = DiaryItemType.RECIPE,
+                recipeId = recipe.id,
+                itemName = recipe.name,
+                weightGrams = ((weightGrams * 10.0).toInt() / 10.0),
+                calories = ((recipe.totalCalories * factor * 10.0).toInt() / 10.0),
+                protein = ((recipe.totalProtein * factor * 10.0).toInt() / 10.0),
+                fat = ((recipe.totalFat * factor * 10.0).toInt() / 10.0),
+                carbs = ((recipe.totalCarbs * factor * 10.0).toInt() / 10.0)
+            )
+        )
+    }
+
+    suspend fun updateDiaryEntryWeight(entry: DiaryEntryEntity, newWeightGrams: Double) {
+        if (entry.weightGrams <= 0.0) return
+        val factor = newWeightGrams / entry.weightGrams
+        diaryDao.updateEntry(
+            entry.copy(
+                weightGrams = ((newWeightGrams * 10.0).toInt() / 10.0),
+                calories = ((entry.calories * factor * 10.0).toInt() / 10.0),
+                protein = ((entry.protein * factor * 10.0).toInt() / 10.0),
+                fat = ((entry.fat * factor * 10.0).toInt() / 10.0),
+                carbs = ((entry.carbs * factor * 10.0).toInt() / 10.0)
+            )
+        )
+    }
+
+    suspend fun deleteDiaryEntry(entryId: Long) {
+        diaryDao.deleteEntryById(entryId)
+    }
+
+    // --- Вода и замеры тела ---
+
+    fun observeWaterTotal(userId: Long, dateIso: String): Flow<Int> =
+        trackingDao.observeTotalWaterForDate(userId, dateIso)
+
+    fun observeWaterLogs(userId: Long, dateIso: String): Flow<List<WaterLogEntity>> =
+        trackingDao.observeWaterLogsForDate(userId, dateIso)
+
+    suspend fun addWater(userId: Long, dateIso: String, amountMl: Int) {
+        trackingDao.insertWaterLog(
+            WaterLogEntity(
+                userId = userId,
+                dateIso = dateIso,
+                amountMl = amountMl.coerceIn(50, 3000),
+                timeHhMm = LocalTime.now().format(timeFormatter)
+            )
+        )
+    }
+
+    suspend fun deleteWaterLog(id: Long) = trackingDao.deleteWaterLogById(id)
+
+    fun observeMeasurements(userId: Long): Flow<List<BodyMeasurementEntity>> =
+        trackingDao.observeMeasurements(userId)
+
+    suspend fun addMeasurement(measurement: BodyMeasurementEntity) {
+        trackingDao.insertMeasurement(measurement)
+        userDao.findById(measurement.userId)?.let { user ->
+            userDao.updateUser(user.copy(weightKg = measurement.weightKg))
+        }
+    }
+
+    suspend fun deleteMeasurement(id: Long) = trackingDao.deleteMeasurementById(id)
+
+    // --- Отчёты PDF/CSV ---
+
+    suspend fun generateLocalReport(
+        user: UserEntity,
+        startDateIso: String,
+        endDateIso: String,
+        isPdf: Boolean
+    ): File {
+        val summaries = diaryDao.observeDailySummariesInRange(user.id, startDateIso, endDateIso).first()
+        val entries = diaryDao.observeEntriesInRange(user.id, startDateIso, endDateIso).first()
+        return if (isPdf) {
+            reportExporter.exportPdfReport(user, startDateIso, endDateIso, summaries, entries)
+        } else {
+            reportExporter.exportCsvReport(user, startDateIso, endDateIso, entries)
+        }
+    }
+
+    // --- Кабинет администратора и SQL-инспектор ---
+
+    suspend fun updateUserRoleAndStatus(userId: Long, role: UserRole, isActive: Boolean) {
+        userDao.updateUserRoleAndStatus(userId, role, isActive)
+    }
+
+    suspend fun deleteUserByAdmin(userId: Long) {
+        userDao.deleteUserById(userId)
+    }
+
+    suspend fun getDatabaseStats(): DatabaseStats = DatabaseStats(
+        usersCount = userDao.countUsers(),
+        categoriesCount = categoryDao.countCategories(),
+        productsCount = productDao.countProducts(),
+        recipesCount = recipeDao.countRecipes(),
+        diaryEntriesCount = diaryDao.countAllEntries()
+    )
+
+    /**
+     * Выполняет безопасный SQL `SELECT`-запрос для демонстрации работы с БД в кабинете администратора.
+     *
+     * Разрешены только одиночные запросы чтения (`SELECT`), без модифицирующих инструкций.
+     */
+    fun executeSafeAdminSqlQuery(rawSql: String): SqlQueryResult {
+        val trimmed = rawSql.trim().trimEnd(';')
+        val upper = trimmed.uppercase()
+        if (!upper.startsWith("SELECT ")) {
+            return SqlQueryResult(error = "Разрешены только SQL-запросы чтения (SELECT ...)")
+        }
+        val forbidden = listOf(";", "DROP ", "DELETE ", "UPDATE ", "INSERT ", "ALTER ", "ATTACH ", "PRAGMA ", "REPLACE ")
+        if (forbidden.any { upper.contains(it) }) {
+            return SqlQueryResult(error = "Запрос содержит запрещённые модифицирующие ключевые слова")
+        }
+
+        return runCatching {
+            val db = database.openHelper.readableDatabase
+            db.query(trimmed).use { cursor ->
+                val cols = cursor.columnNames.toList()
+                val rows = mutableListOf<List<String>>()
+                var limit = 0
+                while (cursor.moveToNext() && limit < 40) {
+                    val row = (0 until cursor.columnCount).map { idx ->
+                        cursor.getString(idx) ?: "NULL"
+                    }
+                    rows += row
+                    limit++
+                }
+                SqlQueryResult(columns = cols, rows = rows)
+            }
+        }.getOrElse { ex ->
+            SqlQueryResult(error = ex.localizedMessage ?: "Ошибка выполнения SQL-запроса")
+        }
+    }
+}
