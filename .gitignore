@@ -1,0 +1,37 @@
+# Local reference materials & assignments (not part of the Android app repo)
+photo primer/
+*.pdf
+
+# Gradle / Android build artifacts
+*.iml
+.gradle/
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+*/build
+captures/
+.externalNativeBuild
+.cxx
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
+
+# Generated Dokka docs (reproducible via ./gradlew dokkaGeneratePublicationHtml)
+app/build/docs/
+docs/dokka/
+
+# Keystores
+*.jks
+*.keystore

@@ -1,0 +1,137 @@
+package ru.zonin.caloriecalc.domain.calculator
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import ru.zonin.caloriecalc.domain.model.ActivityLevel
+import ru.zonin.caloriecalc.domain.model.FitnessGoal
+import ru.zonin.caloriecalc.domain.model.Gender
+import ru.zonin.caloriecalc.domain.model.MealType
+import java.time.LocalDate
+
+/**
+ * Модульные тесты для [NutritionCalculator].
+ *
+ * Проверяют расчёты нормы калорий по формуле Миффлина — Сан Жеора, расчёт КБЖУ
+ * для порций и конструктора рецептов, распределение приёмов пищи и вычисление ИМТ.
+ */
+class NutritionCalculatorTest {
+
+    @Test
+    fun `calculateAgeYears computes exact full years`() {
+        val age = NutritionCalculator.calculateAgeYears(
+            birthDateIso = "2003-02-05",
+            referenceDate = LocalDate.of(2026, 11, 25)
+        )
+        assertEquals(23, age)
+    }
+
+    @Test
+    fun `calculateDailyTargets applies goal multiplier and safe macro split`() {
+        val maintain = NutritionCalculator.calculateDailyTargets(
+            gender = Gender.MALE,
+            ageYears = 23,
+            heightCm = 181,
+            weightKg = 78.0,
+            activityLevel = ActivityLevel.MODERATE,
+            goal = FitnessGoal.MAINTAIN
+        )
+        val lose = NutritionCalculator.calculateDailyTargets(
+            gender = Gender.MALE,
+            ageYears = 23,
+            heightCm = 181,
+            weightKg = 78.0,
+            activityLevel = ActivityLevel.MODERATE,
+            goal = FitnessGoal.LOSE_WEIGHT
+        )
+        val gain = NutritionCalculator.calculateDailyTargets(
+            gender = Gender.MALE,
+            ageYears = 23,
+            heightCm = 181,
+            weightKg = 78.0,
+            activityLevel = ActivityLevel.MODERATE,
+            goal = FitnessGoal.GAIN_MUSCLE
+        )
+
+        assertTrue(lose.caloriesTarget < maintain.caloriesTarget)
+        assertTrue(maintain.caloriesTarget < gain.caloriesTarget)
+        assertEquals(2350, maintain.waterTargetMl)
+        assertTrue(lose.proteinTargetG > 0 && lose.fatTargetG > 0 && lose.carbsTargetG > 0)
+    }
+
+    @Test
+    fun `calculateDailyTargets enforces minimum safe calories for female`() {
+        val result = NutritionCalculator.calculateDailyTargets(
+            gender = Gender.FEMALE,
+            ageYears = 45,
+            heightCm = 150,
+            weightKg = 42.0,
+            activityLevel = ActivityLevel.SEDENTARY,
+            goal = FitnessGoal.LOSE_WEIGHT
+        )
+        assertTrue(result.caloriesTarget >= 1200)
+    }
+
+    @Test
+    fun `calculateBmi classifies normal and overweight ranges correctly`() {
+        val normal = NutritionCalculator.calculateBmi(weightKg = 72.0, heightCm = 181)
+        assertEquals(22.0, normal.bmi, 0.2)
+        assertEquals(BmiCategory.NORMAL, normal.category)
+        assertTrue(normal.minIdealWeightKg < normal.maxIdealWeightKg)
+
+        val overweight = NutritionCalculator.calculateBmi(weightKg = 90.0, heightCm = 175)
+        assertEquals(BmiCategory.OVERWEIGHT, overweight.category)
+    }
+
+    @Test
+    fun `calculateFoodPortion scales per-100g nutrition accurately`() {
+        val portion = NutritionCalculator.calculateFoodPortion(
+            caloriesPer100g = 116.0,
+            proteinPer100g = 2.8,
+            fatPer100g = 0.4,
+            carbsPer100g = 24.6,
+            fiberPer100g = 0.4,
+            weightGrams = 250.0
+        )
+        assertEquals(290.0, portion.calories, 0.1)
+        assertEquals(7.0, portion.protein, 0.1)
+        assertEquals(1.0, portion.fat, 0.1)
+        assertEquals(61.5, portion.carbs, 0.1)
+        assertEquals(250.0, portion.weightGrams, 0.1)
+    }
+
+    @Test
+    fun `calculateRecipeNutrition aggregates total per100g and perServing`() {
+        val chicken = NutritionSummary(calories = 165.0, protein = 31.0, fat = 3.6, carbs = 0.0)
+        val rice = NutritionSummary(calories = 344.0, protein = 6.7, fat = 0.7, carbs = 78.9)
+
+        val result = NutritionCalculator.calculateRecipeNutrition(
+            ingredients = listOf(chicken to 200.0, rice to 100.0),
+            servingsCount = 2
+        )
+
+        assertEquals(300.0, result.total.weightGrams, 0.1)
+        assertEquals(674.0, result.total.calories, 0.1)
+        assertEquals(68.7, result.total.protein, 0.1)
+        assertEquals(337.0, result.perServing.calories, 0.1)
+        assertEquals(150.0, result.perServing.weightGrams, 0.1)
+        assertEquals(224.7, result.per100g.calories, 0.2)
+    }
+
+    @Test
+    fun `distributeMealCalories sums accurately around daily target`() {
+        val distributed = NutritionCalculator.distributeMealCalories(
+            dailyCalories = 2000,
+            distribution = mapOf(
+                MealType.BREAKFAST to 30,
+                MealType.LUNCH to 40,
+                MealType.DINNER to 20,
+                MealType.SNACK to 10
+            )
+        )
+        assertEquals(600, distributed[MealType.BREAKFAST])
+        assertEquals(800, distributed[MealType.LUNCH])
+        assertEquals(400, distributed[MealType.DINNER])
+        assertEquals(200, distributed[MealType.SNACK])
+    }
+}
