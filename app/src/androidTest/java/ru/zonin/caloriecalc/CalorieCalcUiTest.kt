@@ -164,4 +164,41 @@ class CalorieCalcUiTest {
             composeRule.onAllNodesWithText("Отчёт готов!").fetchSemanticsNodes().isNotEmpty()
         }
     }
+
+    @Test
+    fun profileInlineEditingGuideAndNotificationsScheduleWork() {
+        ensureLoggedOutToAuthScreen()
+        composeRule.onNodeWithTag("demo_user_button").performScrollTo().performClick()
+
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("diary_guide_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("diary_guide_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Подсказки и формулы расчёта").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Понятно").performClick()
+
+        composeRule.onNodeWithTag("nav_profile").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("profile_list").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_row_height"))
+        composeRule.onNodeWithTag("profile_row_height").performClick()
+        composeRule.onNodeWithTag("inline_edit_text_input").performTextClearance()
+        composeRule.onNodeWithTag("inline_edit_text_input").performTextInput("184")
+        composeRule.onNodeWithTag("inline_edit_save_btn").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("184 см").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_notifications_btn"))
+        composeRule.onNodeWithTag("profile_notifications_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("notif_save_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("notif_save_btn").performClick()
+    }
 }

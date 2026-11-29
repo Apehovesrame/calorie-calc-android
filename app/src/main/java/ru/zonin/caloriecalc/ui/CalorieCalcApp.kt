@@ -37,11 +37,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.zonin.caloriecalc.data.repository.CalorieRepository
 import ru.zonin.caloriecalc.domain.model.UserRole
+import ru.zonin.caloriecalc.notifications.ReminderScheduler
 import ru.zonin.caloriecalc.ui.screens.AdminScreen
 import ru.zonin.caloriecalc.ui.screens.AuthScreen
 import ru.zonin.caloriecalc.ui.screens.CatalogScreen
 import ru.zonin.caloriecalc.ui.screens.DiaryScreen
 import ru.zonin.caloriecalc.ui.screens.HistoryAnalyticsScreen
+import ru.zonin.caloriecalc.ui.screens.NutritionGuideSheet
 import ru.zonin.caloriecalc.ui.screens.OnboardingSurveyScreen
 import ru.zonin.caloriecalc.ui.screens.ProfileScreen
 import ru.zonin.caloriecalc.ui.theme.CalorieCalcTheme
@@ -75,8 +77,13 @@ enum class MainDestination(
  * и ролевой моделью отображения кабинета администратора.
  */
 @Composable
-fun CalorieCalcApp(repository: CalorieRepository) {
-    val factory = remember(repository) { CalorieViewModelFactory(repository) }
+fun CalorieCalcApp(
+    repository: CalorieRepository,
+    reminderScheduler: ReminderScheduler? = null
+) {
+    val factory = remember(repository, reminderScheduler) {
+        CalorieViewModelFactory(repository, reminderScheduler)
+    }
     val appViewModel: AppViewModel = viewModel(factory = factory)
     val diaryViewModel: DiaryViewModel = viewModel(factory = factory)
     val catalogViewModel: CatalogAndRecipeViewModel = viewModel(factory = factory)
@@ -177,6 +184,7 @@ fun CalorieCalcApp(repository: CalorieRepository) {
             }
         }
         var currentDestination by rememberSaveable { mutableStateOf(MainDestination.DIARY) }
+        var showGuideSheet by rememberSaveable { mutableStateOf(false) }
         if (currentDestination !in destinations) {
             currentDestination = MainDestination.DIARY
         }
@@ -247,7 +255,8 @@ fun CalorieCalcApp(repository: CalorieRepository) {
                                     onAddWater = { diaryViewModel.addWater(it) },
                                     onOpenQuickWeightDialog = { weight ->
                                         analyticsViewModel.addMeasurement(weight, null, null, null, null, null, null, null)
-                                    }
+                                    },
+                                    onOpenGuide = { showGuideSheet = true }
                                 )
                             }
 
@@ -305,6 +314,20 @@ fun CalorieCalcApp(repository: CalorieRepository) {
                                     settings = session.settings,
                                     currentMealDistribution = repository.parseMealDistribution(currentUser.mealDistributionSpec),
                                     onRetakeSurvey = { appViewModel.openOnboardingSurveyAgain() },
+                                    onUpdateProfileParameters = { fullName, gender, birthDateIso, heightCm, weightKg, targetWeightKg, goal, activityLevel, recalculateTargets ->
+                                        appViewModel.updateProfileParameters(
+                                            userId = currentUser.id,
+                                            fullName = fullName,
+                                            gender = gender,
+                                            birthDateIso = birthDateIso,
+                                            heightCm = heightCm,
+                                            weightKg = weightKg,
+                                            targetWeightKg = targetWeightKg,
+                                            goal = goal,
+                                            activityLevel = activityLevel,
+                                            recalculateTargets = recalculateTargets
+                                        )
+                                    },
                                     onUpdateMacroTargets = { cal, p, f, c, w ->
                                         appViewModel.updateManualMacroTargets(currentUser.id, cal, p, f, c, w)
                                     },
@@ -314,6 +337,8 @@ fun CalorieCalcApp(repository: CalorieRepository) {
                                     },
                                     onSetThemeMode = { appViewModel.setThemeMode(it) },
                                     onUpdateNotifications = { appViewModel.updateNotifications(it) },
+                                    onSendTestNotification = { appViewModel.sendTestReminderNotification() },
+                                    onOpenGuide = { showGuideSheet = true },
                                     onSetDataSourceConfig = { mode, url ->
                                         appViewModel.setDataSourceConfig(mode, url)
                                     },
@@ -354,6 +379,13 @@ fun CalorieCalcApp(repository: CalorieRepository) {
                         }
                     }
                 }
+            }
+
+            if (showGuideSheet) {
+                NutritionGuideSheet(
+                    user = currentUser,
+                    onDismiss = { showGuideSheet = false }
+                )
             }
         }
     }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
@@ -112,7 +113,8 @@ fun DiaryScreen(
     onUpdateEntryWeight: (DiaryEntryEntity, Double) -> Unit,
     onDeleteEntry: (Long) -> Unit,
     onAddWater: (Int) -> Unit,
-    onOpenQuickWeightDialog: (Double) -> Unit
+    onOpenQuickWeightDialog: (Double) -> Unit,
+    onOpenGuide: () -> Unit = {}
 ) {
     val colors = LocalNutritionColors.current
     var pickerMeal by remember { mutableStateOf<MealType?>(null) }
@@ -175,6 +177,9 @@ fun DiaryScreen(
                             TextButton(onClick = { onSelectDate(LocalDate.now()) }) {
                                 Text("Сегодня")
                             }
+                        }
+                        IconButton(onClick = onOpenGuide, modifier = Modifier.testTag("diary_guide_btn")) {
+                            Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Подсказки и формулы")
                         }
                         IconButton(onClick = { onShiftDate(-1) }) {
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день")

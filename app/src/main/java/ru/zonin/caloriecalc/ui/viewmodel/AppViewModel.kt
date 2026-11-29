@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -25,6 +26,7 @@ import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
 import ru.zonin.caloriecalc.domain.validation.InputValidators
+import ru.zonin.caloriecalc.notifications.ReminderScheduler
 
 /**
  * Состояние глобальной сессии приложения (авторизация, онбординг, пользователь, настройки).
@@ -43,7 +45,10 @@ data class SessionUiState(
  * темой оформления и настройками подключения к Spring Boot API.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class AppViewModel(private val repository: CalorieRepository) : ViewModel() {
+class AppViewModel(
+    private val repository: CalorieRepository,
+    private val reminderScheduler: ReminderScheduler? = null
+) : ViewModel() {
 
     private val isInitialized = MutableStateFlow(false)
     private val authError = MutableStateFlow<String?>(null)
@@ -86,6 +91,8 @@ class AppViewModel(private val repository: CalorieRepository) : ViewModel() {
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+            val settings = repository.settingsFlow.first()
+            reminderScheduler?.syncSchedules(settings.notifications)
             isInitialized.value = true
         }
     }
@@ -255,10 +262,53 @@ class AppViewModel(private val repository: CalorieRepository) : ViewModel() {
         }
     }
 
+    fun updateProfileParameters(
+        userId: Long,
+        fullName: String? = null,
+        gender: Gender? = null,
+        birthDateIso: String? = null,
+        heightCm: Int? = null,
+        weightKg: Double? = null,
+        targetWeightKg: Double? = null,
+        goal: FitnessGoal? = null,
+        activityLevel: ActivityLevel? = null,
+        recalculateTargets: Boolean = true
+    ) {
+        viewModelScope.launch {
+            repository.updateProfileParameters(
+                userId = userId,
+                fullName = fullName,
+                gender = gender,
+                birthDateIso = birthDateIso,
+                heightCm = heightCm,
+                weightKg = weightKg,
+                targetWeightKg = targetWeightKg,
+                goal = goal,
+                activityLevel = activityLevel,
+                recalculateTargets = recalculateTargets
+            )
+            statusMessage.value = if (recalculateTargets) {
+                "Параметр обновлён, норма ККБЖУ пересчитана"
+            } else {
+                "Профиль обновлён"
+            }
+        }
+    }
+
     fun updateNotifications(notifications: NotificationPreferences) {
         viewModelScope.launch {
             repository.updateNotifications(notifications)
-            statusMessage.value = "Настройки уведомлений сохранены"
+            reminderScheduler?.syncSchedules(notifications)
+            statusMessage.value = "Расписание системных уведомлений обновлено"
+        }
+    }
+
+    fun sendTestReminderNotification() {
+        val sent = reminderScheduler?.sendTestNotificationNow() ?: false
+        statusMessage.value = if (sent) {
+            "Тестовое системное уведомление отправлено"
+        } else {
+            "Разрешите отправку уведомлений в настройках Android"
         }
     }
 
@@ -279,15 +329,16 @@ class AppViewModel(private val repository: CalorieRepository) : ViewModel() {
 }
 
 /**
- * Фабрика создания ViewModel с передачей [CalorieRepository].
+ * Фабрика создания ViewModel с передачей [CalorieRepository] и [ReminderScheduler].
  */
 class CalorieViewModelFactory(
-    private val repository: CalorieRepository
+    private val repository: CalorieRepository,
+    private val reminderScheduler: ReminderScheduler? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return when {
-            modelClass.isAssignableFrom(AppViewModel::class.java) -> AppViewModel(repository) as T
+            modelClass.isAssignableFrom(AppViewModel::class.java) -> AppViewModel(repository, reminderScheduler) as T
             modelClass.isAssignableFrom(DiaryViewModel::class.java) -> DiaryViewModel(repository) as T
             modelClass.isAssignableFrom(CatalogAndRecipeViewModel::class.java) -> CatalogAndRecipeViewModel(repository) as T
             modelClass.isAssignableFrom(AnalyticsAndTrackingViewModel::class.java) -> AnalyticsAndTrackingViewModel(repository) as T

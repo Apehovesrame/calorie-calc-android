@@ -15,7 +15,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val appContainer = (application as CalorieCalcApplication).container
         setContent {
-            CalorieCalcApp(repository = appContainer.repository)
+            CalorieCalcApp(
+                repository = appContainer.repository,
+                reminderScheduler = appContainer.reminderScheduler
+            )
         }
     }
 }

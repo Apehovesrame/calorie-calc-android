@@ -189,6 +189,70 @@ class CalorieRepository(
         return updated
     }
 
+    /**
+     * Обновляет отдельные параметры профиля прямо из списка личного кабинета и при необходимости
+     * автоматически пересчитывает норму ККБЖУ и воды.
+     */
+    suspend fun updateProfileParameters(
+        userId: Long,
+        fullName: String? = null,
+        gender: Gender? = null,
+        birthDateIso: String? = null,
+        heightCm: Int? = null,
+        weightKg: Double? = null,
+        targetWeightKg: Double? = null,
+        goal: FitnessGoal? = null,
+        activityLevel: ActivityLevel? = null,
+        recalculateTargets: Boolean = true
+    ): UserEntity? {
+        val existing = userDao.findById(userId) ?: return null
+        val newGender = gender ?: existing.gender
+        val newBirth = birthDateIso ?: existing.birthDateIso
+        val newHeight = heightCm ?: existing.heightCm
+        val newWeight = weightKg ?: existing.weightKg
+        val newTargetWeight = targetWeightKg ?: existing.targetWeightKg
+        val newGoal = goal ?: existing.goal
+        val newActivity = activityLevel ?: existing.activityLevel
+
+        val targets = if (recalculateTargets) {
+            NutritionCalculator.calculateDailyTargets(
+                gender = newGender,
+                ageYears = NutritionCalculator.calculateAgeYears(newBirth),
+                heightCm = newHeight,
+                weightKg = newWeight,
+                activityLevel = newActivity,
+                goal = newGoal
+            )
+        } else null
+
+        val updated = existing.copy(
+            fullName = fullName?.trim()?.takeIf { it.isNotEmpty() } ?: existing.fullName,
+            gender = newGender,
+            birthDateIso = newBirth,
+            heightCm = newHeight,
+            weightKg = newWeight,
+            targetWeightKg = newTargetWeight,
+            goal = newGoal,
+            activityLevel = newActivity,
+            dailyCaloriesTarget = targets?.caloriesTarget ?: existing.dailyCaloriesTarget,
+            proteinTargetG = targets?.proteinTargetG ?: existing.proteinTargetG,
+            fatTargetG = targets?.fatTargetG ?: existing.fatTargetG,
+            carbsTargetG = targets?.carbsTargetG ?: existing.carbsTargetG,
+            waterTargetMl = targets?.waterTargetMl ?: existing.waterTargetMl
+        )
+        userDao.updateUser(updated)
+        if (weightKg != null && weightKg != existing.weightKg) {
+            trackingDao.insertMeasurement(
+                BodyMeasurementEntity(
+                    userId = userId,
+                    dateIso = LocalDate.now().toString(),
+                    weightKg = weightKg
+                )
+            )
+        }
+        return updated
+    }
+
     suspend fun updateManualMacroTargets(
         userId: Long,
         caloriesTarget: Int,
