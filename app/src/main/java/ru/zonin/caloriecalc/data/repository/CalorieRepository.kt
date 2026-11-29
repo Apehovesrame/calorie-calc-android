@@ -608,7 +608,13 @@ class CalorieRepository(
         springSync.pushAddWater(dateIso, cleanAmount)
     }
 
-    suspend fun deleteWaterLog(id: Long) = trackingDao.deleteWaterLogById(id)
+    suspend fun deleteWaterLog(id: Long) {
+        val existing = trackingDao.getWaterLogById(id)
+        trackingDao.deleteWaterLogById(id)
+        if (existing != null) {
+            springSync.pushDeleteWaterLog(existing)
+        }
+    }
 
     fun observeMeasurements(userId: Long): Flow<List<BodyMeasurementEntity>> =
         trackingDao.observeMeasurements(userId)
@@ -621,7 +627,13 @@ class CalorieRepository(
         springSync.pushAddMeasurement(measurement)
     }
 
-    suspend fun deleteMeasurement(id: Long) = trackingDao.deleteMeasurementById(id)
+    suspend fun deleteMeasurement(id: Long) {
+        val existing = trackingDao.getMeasurementById(id)
+        trackingDao.deleteMeasurementById(id)
+        if (existing != null) {
+            springSync.pushDeleteMeasurement(existing)
+        }
+    }
 
     // --- Отчёты PDF/CSV/Excel и e-mail уведомления ---
 

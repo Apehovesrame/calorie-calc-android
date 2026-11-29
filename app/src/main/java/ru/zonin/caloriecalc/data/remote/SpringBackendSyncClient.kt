@@ -9,6 +9,7 @@ import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeIngredientEntity
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
+import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
 import ru.zonin.caloriecalc.data.preferences.AppPreferences
 import ru.zonin.caloriecalc.data.remote.SpringSyncMappers.toLocalEntity
 import ru.zonin.caloriecalc.data.remote.SpringSyncMappers.toLocalUserEntity
@@ -312,6 +313,17 @@ class SpringBackendSyncClient(
         }
     }
 
+    suspend fun pushDeleteWaterLog(localLog: WaterLogEntity) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            val remoteLogs = api.getWaterLogs(bearer, localLog.dateIso).body().orEmpty()
+            val match = remoteLogs.firstOrNull {
+                it.amountMl == localLog.amountMl && it.timeHhMm == localLog.timeHhMm
+            } ?: remoteLogs.firstOrNull { it.amountMl == localLog.amountMl }
+            match?.id?.let { api.deleteWaterLog(bearer, it) }
+        }
+    }
+
     suspend fun pushAddMeasurement(m: BodyMeasurementEntity) {
         val (api, bearer) = activeContext() ?: return
         runCatching {
@@ -329,6 +341,17 @@ class SpringBackendSyncClient(
                     thighCm = m.thighCm
                 )
             )
+        }
+    }
+
+    suspend fun pushDeleteMeasurement(localM: BodyMeasurementEntity) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            val remoteList = api.getMeasurements(bearer).body().orEmpty()
+            val match = remoteList.firstOrNull {
+                it.dateIso == localM.dateIso && kotlin.math.abs(it.weightKg - localM.weightKg) < 0.05
+            } ?: remoteList.firstOrNull { it.dateIso == localM.dateIso }
+            match?.id?.let { api.deleteMeasurement(bearer, it) }
         }
     }
 

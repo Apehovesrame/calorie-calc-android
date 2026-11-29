@@ -380,6 +380,12 @@ interface SpringCalorieApi {
         @Body request: AddWaterRequestDto
     ): Response<WaterLogDto>
 
+    @DELETE("api/tracking/water/{id}")
+    suspend fun deleteWaterLog(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long
+    ): Response<Unit>
+
     @GET("api/tracking/measurements")
     suspend fun getMeasurements(
         @Header("Authorization") bearerToken: String
@@ -390,6 +396,12 @@ interface SpringCalorieApi {
         @Header("Authorization") bearerToken: String,
         @Body request: AddMeasurementRequestDto
     ): Response<BodyMeasurementDto>
+
+    @DELETE("api/tracking/measurements/{id}")
+    suspend fun deleteMeasurement(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long
+    ): Response<Unit>
 
     @GET("api/reports/export")
     suspend fun exportReport(

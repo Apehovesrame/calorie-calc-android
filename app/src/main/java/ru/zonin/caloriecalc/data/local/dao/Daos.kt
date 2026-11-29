@@ -264,6 +264,9 @@ interface HealthTrackingDao {
     @Query("SELECT COALESCE(SUM(amount_ml), 0) FROM water_logs WHERE user_id = :userId AND date_iso = :dateIso")
     fun observeTotalWaterForDate(userId: Long, dateIso: String): Flow<Int>
 
+    @Query("SELECT * FROM water_logs WHERE id = :id LIMIT 1")
+    suspend fun getWaterLogById(id: Long): WaterLogEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWaterLog(log: WaterLogEntity): Long
 
@@ -281,6 +284,9 @@ interface HealthTrackingDao {
 
     @Query("SELECT * FROM body_measurements WHERE user_id = :userId ORDER BY date_iso DESC, id DESC LIMIT 1")
     fun observeLatestMeasurement(userId: Long): Flow<BodyMeasurementEntity?>
+
+    @Query("SELECT * FROM body_measurements WHERE id = :id LIMIT 1")
+    suspend fun getMeasurementById(id: Long): BodyMeasurementEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMeasurement(measurement: BodyMeasurementEntity): Long
