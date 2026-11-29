@@ -147,7 +147,8 @@ fun DiaryScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .testTag("diary_list"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
