@@ -844,11 +844,11 @@ private fun EditMacroTargetsDialog(
     val initFatPct = ((user.fatTargetG * 9.0 / initialTotalKcal) * 100.0).roundToInt().coerceIn(5, 80)
     val initCarbsPct = (100 - initProtPct - initFatPct).coerceIn(5, 80)
 
-    var calText by rememberSaveable { mutableStateOf(user.dailyCaloriesTarget.toString()) }
-    var pPctText by rememberSaveable { mutableStateOf(initProtPct.toString()) }
-    var fPctText by rememberSaveable { mutableStateOf(initFatPct.toString()) }
-    var cPctText by rememberSaveable { mutableStateOf(initCarbsPct.toString()) }
-    var waterText by rememberSaveable { mutableStateOf(user.waterTargetMl.toString()) }
+    var calText by rememberSaveable(user.dailyCaloriesTarget) { mutableStateOf(user.dailyCaloriesTarget.toString()) }
+    var pPctText by rememberSaveable(initProtPct) { mutableStateOf(initProtPct.toString()) }
+    var fPctText by rememberSaveable(initFatPct) { mutableStateOf(initFatPct.toString()) }
+    var cPctText by rememberSaveable(initCarbsPct) { mutableStateOf(initCarbsPct.toString()) }
+    var waterText by rememberSaveable(user.waterTargetMl) { mutableStateOf(user.waterTargetMl.toString()) }
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
 
     val cal = calText.toIntOrNull() ?: user.dailyCaloriesTarget

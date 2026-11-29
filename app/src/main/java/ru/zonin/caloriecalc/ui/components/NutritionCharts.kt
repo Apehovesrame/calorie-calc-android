@@ -7,11 +7,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,18 +29,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.DailyNutritionRow
 import ru.zonin.caloriecalc.domain.calculator.BmiCategory
 import ru.zonin.caloriecalc.domain.calculator.BmiResult
 import ru.zonin.caloriecalc.ui.theme.LocalNutritionColors
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -167,7 +173,7 @@ fun MacroProgressBar(
 }
 
 /**
- * Визуальная шкала ИМТ по классификации ВОЗ с индикатором текущего значения пользователя.
+ * Тепловая 5-сегментная шкала ИМТ с треугольным указателем и диапазоном нормального веса.
  */
 @Composable
 fun BmiScaleCard(
@@ -180,7 +186,7 @@ fun BmiScaleCard(
         BmiCategory.UNDERWEIGHT, BmiCategory.OVERWEIGHT -> colors.warning
         else -> colors.danger
     }
-    val markerFraction = ((bmiResult.bmi.toFloat() - 14f) / (40f - 14f)).coerceIn(0.02f, 0.98f)
+    val markerFraction = bmiPointerFraction(bmiResult.bmi)
 
     Surface(
         modifier = modifier
@@ -201,7 +207,7 @@ fun BmiScaleCard(
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = bmiResult.category.title,
+                        text = "${bmiResult.category.title} • ${String.format(Locale.US, "%.1f", bmiResult.bmi)} кг/м²",
                         style = MaterialTheme.typography.bodyMedium,
                         color = badgeColor,
                         fontWeight = FontWeight.SemiBold
@@ -212,7 +218,7 @@ fun BmiScaleCard(
                     color = badgeColor.copy(alpha = 0.16f)
                 ) {
                     Text(
-                        text = String.format("%.1f", bmiResult.bmi),
+                        text = String.format(Locale.US, "%.1f", bmiResult.bmi),
                         style = MaterialTheme.typography.titleLarge,
                         color = badgeColor,
                         fontWeight = FontWeight.Bold,
@@ -221,52 +227,82 @@ fun BmiScaleCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Цветная шкала сегментов ВОЗ
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Row(
+            // Треугольный указатель над тепловой шкалой
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val pointerWidth = 46.dp
+                val offsetX = ((maxWidth * markerFraction) - (pointerWidth / 2))
+                    .coerceIn(0.dp, (maxWidth - pointerWidth).coerceAtLeast(0.dp))
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(5.dp))
+                        .width(pointerWidth)
+                        .offset(x = offsetX),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(modifier = Modifier.weight(4.5f).height(10.dp).background(colors.protein))
-                    Box(modifier = Modifier.weight(6.5f).height(10.dp).background(colors.positive))
-                    Box(modifier = Modifier.weight(5.0f).height(10.dp).background(colors.warning))
-                    Box(modifier = Modifier.weight(10.0f).height(10.dp).background(colors.danger))
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(markerFraction)
-                        .height(16.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurface)
-                            .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                    Text(
+                        text = String.format(Locale.US, "%.1f", bmiResult.bmi),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "▼",
+                        fontSize = 10.sp,
+                        lineHeight = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
+
+            // 5-сегментная тепловая шкала с подписями границ внутри
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(6.dp)),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("14", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("18.5", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("25", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("30", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("40+", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                BmiThermalSegment(
+                    label = "< 16",
+                    brush = Brush.horizontalGradient(listOf(Color(0xFFDC2626), Color(0xFFEE6048))),
+                    modifier = Modifier.weight(1.35f)
+                )
+                BmiThermalSegment(
+                    label = "16–18,5",
+                    color = Color(0xFFFBBF24),
+                    modifier = Modifier.weight(1.15f)
+                )
+                BmiThermalSegment(
+                    label = "18,5–25",
+                    color = Color(0xFF84BD32),
+                    modifier = Modifier.weight(1.65f)
+                )
+                BmiThermalSegment(
+                    label = "25–30",
+                    color = Color(0xFFFBBF24),
+                    modifier = Modifier.weight(1.30f)
+                )
+                BmiThermalSegment(
+                    label = "> 30",
+                    brush = Brush.horizontalGradient(listOf(Color(0xFFEE6048), Color(0xFFDC2626))),
+                    modifier = Modifier.weight(2.05f)
+                )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                BmiZoneCaption("Дефицит", Modifier.weight(2.50f))
+                BmiZoneCaption("Норма", Modifier.weight(1.65f))
+                BmiZoneCaption("Избыток", Modifier.weight(1.30f))
+                BmiZoneCaption("Ожирение", Modifier.weight(2.05f))
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Здоровый вес для вашего роста: ${bmiResult.minIdealWeightKg} – ${bmiResult.maxIdealWeightKg} кг",
+                text = "Диапазон нормального веса: ${bmiResult.minIdealWeightKg} … ${bmiResult.maxIdealWeightKg} кг",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -277,6 +313,55 @@ fun BmiScaleCard(
             )
         }
     }
+}
+
+@Composable
+private fun BmiThermalSegment(
+    label: String,
+    modifier: Modifier = Modifier,
+    color: Color? = null,
+    brush: Brush? = null
+) {
+    val bgModifier = when {
+        brush != null -> modifier.background(brush)
+        color != null -> modifier.background(color)
+        else -> modifier
+    }
+    Box(
+        modifier = bgModifier.height(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun BmiZoneCaption(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        modifier = modifier
+    )
+}
+
+private fun bmiPointerFraction(bmi: Double): Float {
+    val c = bmi.coerceIn(12.0, 40.0)
+    return when {
+        c < 16.0 -> ((c - 12.0) / 4.0) * (1.35 / 7.50)
+        c < 18.5 -> (1.35 / 7.50) + ((c - 16.0) / 2.5) * (1.15 / 7.50)
+        c < 25.0 -> (2.50 / 7.50) + ((c - 18.5) / 6.5) * (1.65 / 7.50)
+        c < 30.0 -> (4.15 / 7.50) + ((c - 25.0) / 5.0) * (1.30 / 7.50)
+        else -> (5.45 / 7.50) + ((c - 30.0) / 10.0) * (2.05 / 7.50)
+    }.toFloat().coerceIn(0.02f, 0.98f)
 }
 
 /**

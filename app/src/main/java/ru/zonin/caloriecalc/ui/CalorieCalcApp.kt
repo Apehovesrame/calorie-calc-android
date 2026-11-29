@@ -257,6 +257,7 @@ fun CalorieCalcApp(
                                     },
                                     onDeleteEntry = { diaryViewModel.deleteEntry(it) },
                                     onAddWater = { diaryViewModel.addWater(it) },
+                                    onUndoWater = { diaryViewModel.undoLastWaterLog() },
                                     onOpenQuickWeightDialog = { weight ->
                                         analyticsViewModel.addMeasurement(weight, null, null, null, null, null, null, null)
                                     },

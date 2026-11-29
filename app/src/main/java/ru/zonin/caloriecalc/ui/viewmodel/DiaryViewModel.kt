@@ -41,6 +41,7 @@ data class DiaryUiState(
     val waterTotalMl: Int = 0,
     val waterLogs: List<WaterLogEntity> = emptyList(),
     val meals: List<MealSectionUi> = emptyList(),
+    val recentHistory: List<DiaryEntryEntity> = emptyList(),
     val feedbackMessage: String? = null
 )
 
@@ -72,12 +73,23 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         if (userId == null) flowOf(emptyList()) else repository.observeWaterLogs(userId, dateIso)
     }
 
+    private val recentEntriesFlow = currentUserState.flatMapLatest { user ->
+        if (user == null) {
+            flowOf(emptyList())
+        } else {
+            val end = LocalDate.now()
+            val start = end.minusDays(14)
+            repository.observeEntriesInRange(user.id, start.toString(), end.toString())
+        }
+    }
+
     val uiState: StateFlow<DiaryUiState> = combine(
         currentUserState,
         selectedDateFlow,
         entriesFlow,
         waterTotalFlow,
         waterLogsFlow,
+        recentEntriesFlow,
         feedbackFlow
     ) { values ->
         val user = values[0] as UserEntity?
@@ -87,7 +99,13 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         val waterTotal = values[3] as Int
         @Suppress("UNCHECKED_CAST")
         val waterLogs = values[4] as List<WaterLogEntity>
-        val feedback = values[5] as String?
+        @Suppress("UNCHECKED_CAST")
+        val recentEntries = values[5] as List<DiaryEntryEntity>
+        val feedback = values[6] as String?
+
+        val distinctHistory = recentEntries
+            .distinctBy { "${it.itemType.name}_${it.productId ?: 0L}_${it.recipeId ?: 0L}_${it.itemName}" }
+            .take(25)
 
         val distribution = user?.let { repository.parseMealDistribution(it.mealDistributionSpec) }
             ?: MealType.entries.associateWith { it.defaultPercent }
@@ -133,6 +151,7 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
             waterTotalMl = waterTotal,
             waterLogs = waterLogs,
             meals = mealSections,
+            recentHistory = distinctHistory,
             feedbackMessage = feedback
         )
     }.stateIn(
@@ -195,6 +214,17 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         viewModelScope.launch {
             repository.addWater(userId, dateIso, amountMl)
             feedbackFlow.value = "+$amountMl мл воды"
+        }
+    }
+
+    /**
+     * Удаляет последнюю запись воды за выбранный день (действие кнопки «−»).
+     */
+    fun undoLastWaterLog() {
+        val lastLog = uiState.value.waterLogs.firstOrNull() ?: return
+        viewModelScope.launch {
+            repository.deleteWaterLog(lastLog.id)
+            feedbackFlow.value = "Убрано ${lastLog.amountMl} мл воды"
         }
     }
 

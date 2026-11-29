@@ -286,7 +286,6 @@ fun CatalogScreen(
                 ) {
                     items(catalogState.recipes, key = { it.recipe.id }) { item ->
                         val r = item.recipe
-                        val perServingKcal = (r.totalCalories / r.servingsCount.coerceAtLeast(1)).roundToInt()
                         val per100Kcal = if (r.totalWeightG > 0) ((r.totalCalories / r.totalWeightG) * 100).roundToInt() else 0
                         Card(
                             onClick = { onOpenRecipeDetails(r.id) },
@@ -305,7 +304,7 @@ fun CatalogScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(r.name, style = MaterialTheme.typography.titleMedium)
                                         Text(
-                                            "${item.categoryName} • ${r.cookingTimeMin} мин • ${r.servingsCount} порц.",
+                                            "${item.categoryName} • ${r.cookingTimeMin} мин • ${r.totalWeightG.roundToInt()} г",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -325,7 +324,7 @@ fun CatalogScreen(
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "$perServingKcal ккал/порция • $per100Kcal ккал/100 г • Вес блюда: ${r.totalWeightG.roundToInt()} г",
+                                    text = "$per100Kcal ккал / 100 г • ${r.totalCalories.roundToInt()} ккал за всё блюдо",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.primary
@@ -471,7 +470,8 @@ private fun RecipeDetailsSheet(
 ) {
     val colors = LocalNutritionColors.current
     val r = details.recipe
-    val servings = r.servingsCount.coerceAtLeast(1)
+    val safeWeight = r.totalWeightG.coerceAtLeast(1.0)
+    val scale100 = 100.0 / safeWeight
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -490,7 +490,7 @@ private fun RecipeDetailsSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Timer, contentDescription = null, modifier = Modifier.height(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("${r.cookingTimeMin} мин • $servings порц.", style = MaterialTheme.typography.bodyMedium)
+                    Text("${r.cookingTimeMin} мин • ${r.totalWeightG.roundToInt()} г", style = MaterialTheme.typography.bodyMedium)
                 }
             }
 
@@ -501,13 +501,13 @@ private fun RecipeDetailsSheet(
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "На 1 порцию (${(r.totalWeightG / servings).roundToInt()} г): ${(r.totalCalories / servings).roundToInt()} ккал",
+                        "На 100 г блюда: ${(r.totalCalories * scale100).roundToInt()} ккал",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MacroPill("Б", "${((r.totalProtein / servings) * 10).roundToInt() / 10.0} г", colors.protein)
-                        MacroPill("Ж", "${((r.totalFat / servings) * 10).roundToInt() / 10.0} г", colors.fat)
-                        MacroPill("У", "${((r.totalCarbs / servings) * 10).roundToInt() / 10.0} г", colors.carbs)
+                        MacroPill("Б", "${((r.totalProtein * scale100) * 10).roundToInt() / 10.0} г", colors.protein)
+                        MacroPill("Ж", "${((r.totalFat * scale100) * 10).roundToInt() / 10.0} г", colors.fat)
+                        MacroPill("У", "${((r.totalCarbs * scale100) * 10).roundToInt() / 10.0} г", colors.carbs)
                     }
                     Text(
                         "Весь рецепт (${r.totalWeightG.roundToInt()} г): ${r.totalCalories.roundToInt()} ккал",
@@ -614,28 +614,16 @@ fun RecipeBuilderDialog(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = state.servingsCount.toString(),
-                        onValueChange = {
-                            onUpdateMeta(null, null, null, it.toIntOrNull() ?: 1, null)
-                        },
-                        label = { Text("Порций") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = state.cookingTimeMin.toString(),
-                        onValueChange = {
-                            onUpdateMeta(null, null, null, null, it.toIntOrNull() ?: 15)
-                        },
-                        label = { Text("Время (мин)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                OutlinedTextField(
+                    value = state.cookingTimeMin.toString(),
+                    onValueChange = {
+                        onUpdateMeta(null, null, null, null, it.toIntOrNull() ?: 15)
+                    },
+                    label = { Text("Время приготовления (мин)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 OutlinedTextField(
                     value = state.description,

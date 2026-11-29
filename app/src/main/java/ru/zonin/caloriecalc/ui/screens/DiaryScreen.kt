@@ -114,6 +114,7 @@ fun DiaryScreen(
     onUpdateEntryWeight: (DiaryEntryEntity, Double) -> Unit,
     onDeleteEntry: (Long) -> Unit,
     onAddWater: (Int) -> Unit,
+    onUndoWater: () -> Unit = {},
     onOpenQuickWeightDialog: (Double) -> Unit,
     onOpenMeasurements: () -> Unit = {},
     onOpenGuide: () -> Unit = {}
@@ -216,7 +217,9 @@ fun DiaryScreen(
                         WaterTrackerCard(
                             waterTotalMl = diaryState.waterTotalMl,
                             waterTargetMl = user.waterTargetMl,
+                            canUndoWater = diaryState.waterLogs.isNotEmpty(),
                             onAddWater = onAddWater,
+                            onUndoWater = onUndoWater,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -226,7 +229,9 @@ fun DiaryScreen(
                         WaterTrackerCard(
                             waterTotalMl = diaryState.waterTotalMl,
                             waterTargetMl = user.waterTargetMl,
-                            onAddWater = onAddWater
+                            canUndoWater = diaryState.waterLogs.isNotEmpty(),
+                            onAddWater = onAddWater,
+                            onUndoWater = onUndoWater
                         )
                     }
                 }
@@ -362,6 +367,7 @@ fun DiaryScreen(
             productCategories = productCategories,
             recipes = recipes,
             recipeCategories = recipeCategories,
+            recentHistory = diaryState.recentHistory,
             onAddProduct = onAddProductToMeal,
             onAddRecipe = onAddRecipeToMeal,
             onDismiss = { pickerMeal = null }
@@ -496,7 +502,9 @@ private fun NutritionDashboardCard(
 private fun WaterTrackerCard(
     waterTotalMl: Int,
     waterTargetMl: Int,
+    canUndoWater: Boolean,
     onAddWater: (Int) -> Unit,
+    onUndoWater: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNutritionColors.current
@@ -545,6 +553,15 @@ private fun WaterTrackerCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                OutlinedButton(
+                    onClick = onUndoWater,
+                    enabled = canUndoWater,
+                    modifier = Modifier.testTag("water_undo_btn"),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Text("−", fontWeight = FontWeight.Bold)
+                }
                 FilledTonalButton(
                     onClick = { onAddWater(250) },
                     modifier = Modifier
