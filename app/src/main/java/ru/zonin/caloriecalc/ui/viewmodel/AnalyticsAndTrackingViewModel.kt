@@ -199,4 +199,41 @@ class AnalyticsAndTrackingViewModel(private val repository: CalorieRepository) :
             }
         }
     }
+
+    /** Скачивает серверный Excel (`.xlsx`) или PDF-отчёт с бэкенда Spring Boot. */
+    fun downloadServerReport(format: String) {
+        val days = rangeDaysFlow.value
+        val end = LocalDate.now()
+        val start = end.minusDays((days - 1).toLong())
+        viewModelScope.launch {
+            repository.downloadServerReport(
+                startDateIso = start.toString(),
+                endDateIso = end.toString(),
+                format = format
+            ).onSuccess { file ->
+                exportedReportFlow.value = ExportedReportInfo(
+                    file = file,
+                    isPdf = format.equals("pdf", ignoreCase = true),
+                    createdAtLabel = "$start — $end (Spring)"
+                )
+                statusMessageFlow.value = "Серверный отчёт (${format.uppercase()}) скачан: ${file.name}"
+            }.onFailure { err ->
+                statusMessageFlow.value = err.message ?: "Ошибка загрузки серверного отчёта"
+            }
+        }
+    }
+
+    /** Запрашивает отправку суточной e-mail сводки на бэкенде Spring Boot. */
+    fun sendServerEmailDigest() {
+        viewModelScope.launch {
+            val todayIso = LocalDate.now().toString()
+            repository.sendServerEmailDigest(todayIso)
+                .onSuccess { status ->
+                    statusMessageFlow.value = "${status.message} (${status.recipientEmail})"
+                }
+                .onFailure { err ->
+                    statusMessageFlow.value = err.message ?: "Ошибка отправки e-mail уведомления"
+                }
+        }
+    }
 }

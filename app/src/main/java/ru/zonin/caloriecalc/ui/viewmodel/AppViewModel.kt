@@ -262,6 +262,14 @@ class AppViewModel(
         }
     }
 
+    fun syncSpringData() {
+        viewModelScope.launch {
+            statusMessage.value = repository.syncSpringData().getOrElse {
+                it.message ?: "Не удалось выполнить синхронизацию с Spring Boot"
+            }
+        }
+    }
+
     fun updateProfileParameters(
         userId: Long,
         fullName: String? = null,

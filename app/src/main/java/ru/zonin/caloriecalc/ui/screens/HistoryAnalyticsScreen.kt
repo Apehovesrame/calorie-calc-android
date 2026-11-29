@@ -22,8 +22,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
@@ -92,7 +94,10 @@ fun HistoryAnalyticsScreen(
         thigh: Double?
     ) -> Unit,
     onDeleteMeasurement: (Long) -> Unit,
-    onGenerateReport: (isPdf: Boolean) -> Unit
+    onGenerateReport: (isPdf: Boolean) -> Unit,
+    onDownloadServerExcel: () -> Unit = {},
+    onDownloadServerPdf: () -> Unit = {},
+    onSendServerEmailDigest: () -> Unit = {}
 ) {
     val colors = LocalNutritionColors.current
     val context = LocalContext.current
@@ -457,15 +462,62 @@ fun HistoryAnalyticsScreen(
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Интеграция с Spring Boot", style = MaterialTheme.typography.titleMedium)
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.CloudDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Интеграция с Spring Boot (PostgreSQL)", style = MaterialTheme.typography.titleMedium)
+                                }
                                 Text(
-                                    "При подключении серверного бэкенда доступна выгрузка серверных .xlsx и .pdf отчётов через эндпоинт GET /api/reports/export.",
+                                    "Выгрузка серверных отчётов .xlsx (Apache POI) и .pdf из базы PostgreSQL, а также отправка суточной сводки на e-mail.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Button(
+                                        onClick = onDownloadServerExcel,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("export_server_xlsx_button"),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.TableChart, contentDescription = null)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Серверный Excel (.xlsx)")
+                                    }
+                                    OutlinedButton(
+                                        onClick = onDownloadServerPdf,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("export_server_pdf_button"),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Серверный PDF")
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = onSendServerEmailDigest,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("send_email_digest_button"),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Email, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Сводка на e-mail (Spring)")
+                                }
                             }
                         }
                     }
@@ -636,7 +688,11 @@ private fun AddMeasurementDialog(
 
 private fun shareExportedFile(context: Context, file: File, isPdf: Boolean) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val mime = if (isPdf) "application/pdf" else "text/csv"
+    val mime = when (file.extension.lowercase()) {
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "pdf" -> "application/pdf"
+        else -> if (isPdf) "application/pdf" else "text/csv"
+    }
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = mime
         putExtra(Intent.EXTRA_STREAM, uri)

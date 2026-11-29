@@ -6,31 +6,32 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** Запрос авторизации на Spring Boot сервере. */
+/** Запрос авторизации на Spring Boot сервере (`POST /api/auth/login`). */
 data class LoginRequestDto(
     val email: String,
     val password: String
 )
 
-/** Запрос регистрации нового пользователя на Spring Boot сервере. */
+/** Запрос регистрации нового пользователя (`POST /api/auth/register`). */
 data class RegisterRequestDto(
     val email: String,
     val password: String,
     val fullName: String
 )
 
-/** Ответ с JWT-токеном и данными пользователя от Spring Security. */
+/** Ответ авторизации с JWT Bearer токеном и профилем пользователя. */
 data class AuthResponseDto(
     val token: String,
     val user: UserProfileDto
 )
 
-/** DTO профиля пользователя (соответствует таблице `users` в PostgreSQL). */
+/** DTO профиля пользователя (соответствует `ProfileDtos.UserProfileDto`). */
 data class UserProfileDto(
     val id: Long,
     val email: String,
@@ -51,11 +52,68 @@ data class UserProfileDto(
     val isActive: Boolean
 )
 
+/** Запрос обновления антропометрии и целей профиля (`PUT /api/profile/me`). */
+data class UpdateProfileRequestDto(
+    val fullName: String,
+    val gender: String,
+    val birthDateIso: String,
+    val heightCm: Int,
+    val weightKg: Double,
+    val targetWeightKg: Double,
+    val goal: String,
+    val activityLevel: String,
+    val recalculateTargets: Boolean = true
+)
+
+/** Запрос ручной корректировки суточных норм КБЖУ (`PUT /api/profile/targets`). */
+data class MacroTargetsUpdateRequestDto(
+    val dailyCaloriesTarget: Int,
+    val proteinPct: Int,
+    val fatPct: Int,
+    val carbsPct: Int,
+    val waterTargetMl: Int
+)
+
+/** Запрос распределения калорий по приёмам пищи (`PUT /api/profile/meal-distribution`). */
+data class MealDistributionRequestDto(
+    val distribution: Map<String, Int>
+)
+
+/** Результат расчёта индекса массы тела (`GET /api/profile/bmi`). */
+data class BmiResultDto(
+    val bmi: Double,
+    val categoryTitle: String,
+    val advice: String,
+    val minIdealWeightKg: Double,
+    val maxIdealWeightKg: Double
+)
+
+/** Запрос администратора на изменение роли и активности пользователя (`PUT /api/admin/users/{id}`). */
+data class AdminUserUpdateRequestDto(
+    val role: String,
+    val isActive: Boolean
+)
+
+/** DTO категории продуктов или рецептов. */
+data class CategoryDto(
+    val id: Long,
+    val name: String,
+    val type: String,
+    val iconKey: String
+)
+
+/** Запрос создания категории (`POST /api/admin/categories`). */
+data class CreateCategoryRequestDto(
+    val name: String,
+    val type: String
+)
+
 /** DTO продукта/ингредиента из справочника PostgreSQL. */
 data class ProductDto(
     val id: Long? = null,
     val name: String,
     val categoryId: Long,
+    val categoryName: String? = null,
     val caloriesPer100g: Double,
     val proteinPer100g: Double,
     val fatPer100g: Double,
@@ -64,9 +122,10 @@ data class ProductDto(
     val defaultServingG: Int
 )
 
-/** DTO ингредиента рецепта для конструктора блюд. */
+/** DTO ингредиента в составе рецепта. */
 data class RecipeIngredientDto(
     val productId: Long,
+    val productName: String? = null,
     val weightGrams: Double
 )
 
@@ -76,6 +135,10 @@ data class RecipeDto(
     val name: String,
     val description: String,
     val categoryId: Long,
+    val categoryName: String? = null,
+    val authorName: String? = null,
+    val isSystem: Boolean = false,
+    val isFavorite: Boolean = false,
     val servingsCount: Int,
     val cookingTimeMin: Int,
     val totalWeightG: Double,
@@ -83,6 +146,18 @@ data class RecipeDto(
     val totalProtein: Double,
     val totalFat: Double,
     val totalCarbs: Double,
+    val caloriesPerServing: Double = 0.0,
+    val caloriesPer100g: Double = 0.0,
+    val ingredients: List<RecipeIngredientDto> = emptyList()
+)
+
+/** Запрос создания/обновления рецепта (`POST/PUT /api/recipes`). */
+data class CreateOrUpdateRecipeRequestDto(
+    val name: String,
+    val description: String,
+    val categoryId: Long,
+    val servingsCount: Int,
+    val cookingTimeMin: Int,
     val ingredients: List<RecipeIngredientDto>
 )
 
@@ -103,12 +178,84 @@ data class DiaryEntryDto(
     val carbs: Double
 )
 
+/** Запрос создания записи дневника питания (`POST /api/diary`). */
+data class CreateDiaryEntryRequestDto(
+    val dateIso: String,
+    val timeHhMm: String,
+    val mealType: String,
+    val itemType: String,
+    val productId: Long? = null,
+    val recipeId: Long? = null,
+    val weightGrams: Double
+)
+
+/** Запрос обновления массы порции записи дневника (`PATCH /api/diary/{id}`). */
+data class UpdateDiaryWeightRequestDto(
+    val weightGrams: Double
+)
+
+/** Агрегированная сводка питания за один день (`GET /api/diary/summary`). */
+data class DailySummaryDto(
+    val dateIso: String,
+    val totalCalories: Double,
+    val totalProtein: Double,
+    val totalFat: Double,
+    val totalCarbs: Double,
+    val totalWaterMl: Int,
+    val entriesCount: Int
+)
+
+/** DTO записи трекера воды (`GET/POST /api/tracking/water`). */
+data class WaterLogDto(
+    val id: Long? = null,
+    val dateIso: String,
+    val amountMl: Int,
+    val timeHhMm: String
+)
+
+/** Запрос добавления воды (`POST /api/tracking/water`). */
+data class AddWaterRequestDto(
+    val dateIso: String,
+    val amountMl: Int
+)
+
+/** DTO замера тела и веса (`GET/POST /api/tracking/measurements`). */
+data class BodyMeasurementDto(
+    val id: Long? = null,
+    val dateIso: String,
+    val weightKg: Double,
+    val shouldersCm: Double? = null,
+    val chestCm: Double? = null,
+    val armsCm: Double? = null,
+    val waistCm: Double? = null,
+    val abdomenCm: Double? = null,
+    val hipsCm: Double? = null,
+    val thighCm: Double? = null
+)
+
+/** Запрос сохранения замера тела (`POST /api/tracking/measurements`). */
+data class AddMeasurementRequestDto(
+    val dateIso: String,
+    val weightKg: Double,
+    val shouldersCm: Double? = null,
+    val chestCm: Double? = null,
+    val armsCm: Double? = null,
+    val waistCm: Double? = null,
+    val abdomenCm: Double? = null,
+    val hipsCm: Double? = null,
+    val thighCm: Double? = null
+)
+
+/** Статус отправки e-mail сводки (`POST /api/notifications/send-digest`). */
+data class NotificationStatusDto(
+    val recipientEmail: String,
+    val subject: String,
+    val deliveryMode: String,
+    val message: String
+)
+
 /**
- * Retrofit-интерфейс REST API будущего Spring Boot бэкенда с PostgreSQL.
- *
- * Все эндпоинты согласованы с техническим заданием курсового проекта по корпоративным
- * приложениям (роли USER/ADMIN, справочник ингредиентов, конструктор рецептов,
- * дневник питания, выгрузка отчётов в Excel/PDF и настройки уведомлений).
+ * Retrofit-клиент REST API серверного приложения `CourseProjectSPRING` (PostgreSQL + Swagger + JWT).
  */
 interface SpringCalorieApi {
 
@@ -124,14 +271,161 @@ interface SpringCalorieApi {
     @PUT("api/profile/me")
     suspend fun updateProfile(
         @Header("Authorization") bearerToken: String,
-        @Body profile: UserProfileDto
+        @Body request: UpdateProfileRequestDto
     ): Response<UserProfileDto>
+
+    @PUT("api/profile/targets")
+    suspend fun updateMacroTargets(
+        @Header("Authorization") bearerToken: String,
+        @Body request: MacroTargetsUpdateRequestDto
+    ): Response<UserProfileDto>
+
+    @PUT("api/profile/meal-distribution")
+    suspend fun updateMealDistribution(
+        @Header("Authorization") bearerToken: String,
+        @Body request: MealDistributionRequestDto
+    ): Response<UserProfileDto>
+
+    @GET("api/profile/bmi")
+    suspend fun calculateBmi(
+        @Header("Authorization") bearerToken: String,
+        @Query("weightKg") weightKg: Double? = null,
+        @Query("heightCm") heightCm: Int? = null
+    ): Response<BmiResultDto>
+
+    @GET("api/categories")
+    suspend fun getCategories(@Query("type") type: String? = null): Response<List<CategoryDto>>
 
     @GET("api/products")
     suspend fun getProducts(
         @Query("categoryId") categoryId: Long? = null,
         @Query("query") query: String? = null
     ): Response<List<ProductDto>>
+
+    @GET("api/recipes")
+    suspend fun getRecipes(
+        @Header("Authorization") bearerToken: String,
+        @Query("categoryId") categoryId: Long? = null,
+        @Query("onlyFavorites") onlyFavorites: Boolean = false,
+        @Query("onlyMine") onlyMine: Boolean = false,
+        @Query("query") query: String? = null
+    ): Response<List<RecipeDto>>
+
+    @POST("api/recipes")
+    suspend fun createRecipe(
+        @Header("Authorization") bearerToken: String,
+        @Body request: CreateOrUpdateRecipeRequestDto
+    ): Response<RecipeDto>
+
+    @PUT("api/recipes/{id}")
+    suspend fun updateRecipe(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long,
+        @Body request: CreateOrUpdateRecipeRequestDto
+    ): Response<RecipeDto>
+
+    @PATCH("api/recipes/{id}/favorite")
+    suspend fun toggleRecipeFavorite(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long
+    ): Response<RecipeDto>
+
+    @DELETE("api/recipes/{id}")
+    suspend fun deleteRecipe(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long
+    ): Response<Unit>
+
+    @GET("api/diary")
+    suspend fun getDiaryByDate(
+        @Header("Authorization") bearerToken: String,
+        @Query("date") dateIso: String
+    ): Response<List<DiaryEntryDto>>
+
+    @GET("api/diary/summary")
+    suspend fun getDailySummaries(
+        @Header("Authorization") bearerToken: String,
+        @Query("from") fromDateIso: String,
+        @Query("to") toDateIso: String
+    ): Response<List<DailySummaryDto>>
+
+    @POST("api/diary")
+    suspend fun addDiaryEntry(
+        @Header("Authorization") bearerToken: String,
+        @Body request: CreateDiaryEntryRequestDto
+    ): Response<DiaryEntryDto>
+
+    @PATCH("api/diary/{id}")
+    suspend fun updateDiaryWeight(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long,
+        @Body request: UpdateDiaryWeightRequestDto
+    ): Response<DiaryEntryDto>
+
+    @DELETE("api/diary/{id}")
+    suspend fun deleteDiaryEntry(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long
+    ): Response<Unit>
+
+    @GET("api/tracking/water")
+    suspend fun getWaterLogs(
+        @Header("Authorization") bearerToken: String,
+        @Query("date") dateIso: String
+    ): Response<List<WaterLogDto>>
+
+    @POST("api/tracking/water")
+    suspend fun addWater(
+        @Header("Authorization") bearerToken: String,
+        @Body request: AddWaterRequestDto
+    ): Response<WaterLogDto>
+
+    @GET("api/tracking/measurements")
+    suspend fun getMeasurements(
+        @Header("Authorization") bearerToken: String
+    ): Response<List<BodyMeasurementDto>>
+
+    @POST("api/tracking/measurements")
+    suspend fun addMeasurement(
+        @Header("Authorization") bearerToken: String,
+        @Body request: AddMeasurementRequestDto
+    ): Response<BodyMeasurementDto>
+
+    @GET("api/reports/export")
+    suspend fun exportReport(
+        @Header("Authorization") bearerToken: String,
+        @Query("from") fromDateIso: String,
+        @Query("to") toDateIso: String,
+        @Query("format") format: String
+    ): Response<ResponseBody>
+
+    @POST("api/notifications/send-digest")
+    suspend fun sendDigestEmail(
+        @Header("Authorization") bearerToken: String,
+        @Query("date") dateIso: String? = null
+    ): Response<NotificationStatusDto>
+
+    @GET("api/admin/users")
+    suspend fun getAllUsers(@Header("Authorization") bearerToken: String): Response<List<UserProfileDto>>
+
+    @PUT("api/admin/users/{id}")
+    suspend fun updateUserRoleAndStatus(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long,
+        @Body request: AdminUserUpdateRequestDto
+    ): Response<UserProfileDto>
+
+    @DELETE("api/admin/users/{id}")
+    suspend fun deleteUser(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long
+    ): Response<Unit>
+
+    @POST("api/admin/categories")
+    suspend fun createCategory(
+        @Header("Authorization") bearerToken: String,
+        @Body request: CreateCategoryRequestDto
+    ): Response<CategoryDto>
 
     @POST("api/admin/products")
     suspend fun createProduct(
@@ -151,36 +445,4 @@ interface SpringCalorieApi {
         @Header("Authorization") bearerToken: String,
         @Path("id") id: Long
     ): Response<Unit>
-
-    @GET("api/recipes")
-    suspend fun getRecipes(@Header("Authorization") bearerToken: String): Response<List<RecipeDto>>
-
-    @POST("api/recipes")
-    suspend fun createRecipe(
-        @Header("Authorization") bearerToken: String,
-        @Body recipe: RecipeDto
-    ): Response<RecipeDto>
-
-    @GET("api/diary")
-    suspend fun getDiaryByDate(
-        @Header("Authorization") bearerToken: String,
-        @Query("date") dateIso: String
-    ): Response<List<DiaryEntryDto>>
-
-    @POST("api/diary")
-    suspend fun addDiaryEntry(
-        @Header("Authorization") bearerToken: String,
-        @Body entry: DiaryEntryDto
-    ): Response<DiaryEntryDto>
-
-    @GET("api/admin/users")
-    suspend fun getAllUsers(@Header("Authorization") bearerToken: String): Response<List<UserProfileDto>>
-
-    @GET("api/reports/export")
-    suspend fun exportReport(
-        @Header("Authorization") bearerToken: String,
-        @Query("from") fromDateIso: String,
-        @Query("to") toDateIso: String,
-        @Query("format") format: String
-    ): Response<ResponseBody>
 }

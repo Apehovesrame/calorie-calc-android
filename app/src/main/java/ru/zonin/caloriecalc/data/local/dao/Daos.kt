@@ -74,6 +74,9 @@ interface CategoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCategories(categories: List<CategoryEntity>): List<Long>
 
+    @Update
+    suspend fun updateCategory(category: CategoryEntity)
+
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteById(id: Long)
 
@@ -156,6 +159,9 @@ interface RecipeDao {
     @Query("SELECT * FROM recipes WHERE id = :recipeId LIMIT 1")
     suspend fun getRecipeFullDetails(recipeId: Long): RecipeFullDetails?
 
+    @Query("SELECT * FROM recipes ORDER BY id ASC")
+    suspend fun getAllRecipes(): List<RecipeEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecipe(recipe: RecipeEntity): Long
 
@@ -231,11 +237,17 @@ interface DiaryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEntries(entries: List<DiaryEntryEntity>)
 
+    @Query("SELECT * FROM diary_entries WHERE id = :entryId LIMIT 1")
+    suspend fun getById(entryId: Long): DiaryEntryEntity?
+
     @Update
     suspend fun updateEntry(entry: DiaryEntryEntity)
 
     @Query("DELETE FROM diary_entries WHERE id = :entryId")
     suspend fun deleteEntryById(entryId: Long)
+
+    @Query("DELETE FROM diary_entries WHERE user_id = :userId AND date_iso = :dateIso")
+    suspend fun deleteEntriesForDate(userId: Long, dateIso: String)
 
     @Query("SELECT COUNT(*) FROM diary_entries")
     suspend fun countAllEntries(): Int
@@ -261,6 +273,9 @@ interface HealthTrackingDao {
     @Query("DELETE FROM water_logs WHERE id = :id")
     suspend fun deleteWaterLogById(id: Long)
 
+    @Query("DELETE FROM water_logs WHERE user_id = :userId AND date_iso = :dateIso")
+    suspend fun deleteWaterLogsForDate(userId: Long, dateIso: String)
+
     @Query("SELECT * FROM body_measurements WHERE user_id = :userId ORDER BY date_iso DESC, id DESC")
     fun observeMeasurements(userId: Long): Flow<List<BodyMeasurementEntity>>
 
@@ -275,6 +290,9 @@ interface HealthTrackingDao {
 
     @Query("DELETE FROM body_measurements WHERE id = :id")
     suspend fun deleteMeasurementById(id: Long)
+
+    @Query("DELETE FROM body_measurements WHERE user_id = :userId")
+    suspend fun deleteMeasurementsForUser(userId: Long)
 }
 
 /**

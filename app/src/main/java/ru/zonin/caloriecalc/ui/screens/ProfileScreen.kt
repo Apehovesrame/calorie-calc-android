@@ -129,6 +129,7 @@ fun ProfileScreen(
     onOpenGuide: () -> Unit,
     onSetDataSourceConfig: (DataSourceMode, String) -> Unit,
     onTestSpringConnection: (String) -> Unit,
+    onSyncSpringData: () -> Unit = {},
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit
 ) {
@@ -417,6 +418,16 @@ fun ProfileScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    val hasJwt = !settings.authToken.isNullOrBlank()
+                    Text(
+                        text = if (hasJwt) {
+                            "JWT-сессия активна — данные синхронизируются с PostgreSQL"
+                        } else {
+                            "Для синхронизации с PostgreSQL выберите «Spring API» и выполните вход"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasJwt) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { onSetDataSourceConfig(settings.dataSourceMode, springUrlText) },
@@ -428,6 +439,19 @@ fun ProfileScreen(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp)
                         ) { Text("Проверить") }
+                    }
+                    if (settings.dataSourceMode == DataSourceMode.REMOTE_SPRING) {
+                        OutlinedButton(
+                            onClick = onSyncSpringData,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_sync_spring_button"),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.CloudSync, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Синхронизировать с Spring Boot")
+                        }
                     }
                 }
             }

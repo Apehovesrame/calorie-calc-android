@@ -150,4 +150,19 @@ class ReportExporter(private val context: Context) {
         file.writeText(sb.toString(), Charsets.UTF_8)
         return file
     }
+
+    /**
+     * Сохраняет бинарный файл отчёта (`.xlsx` или `.pdf`), полученный с сервера Spring Boot.
+     */
+    fun saveRemoteReportBytes(
+        bytes: ByteArray,
+        startDateIso: String,
+        endDateIso: String,
+        extension: String
+    ): File {
+        val cleanExt = extension.trim().lowercase().trimStart('.')
+        val file = File(reportsDir(), "spring_report_${startDateIso}_${endDateIso}.$cleanExt")
+        file.writeBytes(bytes)
+        return file
+    }
 }

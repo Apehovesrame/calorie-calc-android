@@ -38,6 +38,7 @@ data class NotificationPreferences(
  */
 data class AppSettings(
     val currentUserId: Long? = null,
+    val authToken: String? = null,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val dataSourceMode: DataSourceMode = DataSourceMode.LOCAL_SQL,
     val springBaseUrl: String = "http://10.0.2.2:8080/",
@@ -51,6 +52,7 @@ class AppPreferences(private val context: Context) {
 
     private object Keys {
         val USER_ID = longPreferencesKey("current_user_id")
+        val JWT_TOKEN = stringPreferencesKey("spring_jwt_token")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DATA_SOURCE_MODE = stringPreferencesKey("data_source_mode")
         val SPRING_URL = stringPreferencesKey("spring_base_url")
@@ -73,6 +75,7 @@ class AppPreferences(private val context: Context) {
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
             currentUserId = prefs[Keys.USER_ID],
+            authToken = prefs[Keys.JWT_TOKEN],
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() }
                 ?: AppThemeMode.SYSTEM,
             dataSourceMode = prefs[Keys.DATA_SOURCE_MODE]?.let { runCatching { DataSourceMode.valueOf(it) }.getOrNull() }
@@ -99,6 +102,12 @@ class AppPreferences(private val context: Context) {
     suspend fun setCurrentUserId(userId: Long?) {
         context.dataStore.edit { prefs ->
             if (userId == null) prefs.remove(Keys.USER_ID) else prefs[Keys.USER_ID] = userId
+        }
+    }
+
+    suspend fun setAuthToken(token: String?) {
+        context.dataStore.edit { prefs ->
+            if (token.isNullOrBlank()) prefs.remove(Keys.JWT_TOKEN) else prefs[Keys.JWT_TOKEN] = token
         }
     }
 

@@ -150,7 +150,10 @@ fun CalorieCalcApp(
                 errorMessage = session.authError,
                 onLogin = { email, pass -> appViewModel.login(email, pass) },
                 onRegister = { name, email, pass -> appViewModel.register(name, email, pass) },
-                onQuickDemoLogin = { role -> appViewModel.quickDemoLogin(role) }
+                onQuickDemoLogin = { role -> appViewModel.quickDemoLogin(role) },
+                dataSourceMode = session.settings.dataSourceMode,
+                springBaseUrl = session.settings.springBaseUrl,
+                onSelectDataSource = { mode, url -> appViewModel.setDataSourceConfig(mode, url) }
             )
             return@CalorieCalcTheme
         }
@@ -270,7 +273,10 @@ fun CalorieCalcApp(
                                         analyticsViewModel.addMeasurement(w, sh, ch, ar, wa, ab, hi, th)
                                     },
                                     onDeleteMeasurement = { analyticsViewModel.deleteMeasurement(it) },
-                                    onGenerateReport = { isPdf -> analyticsViewModel.generateReport(isPdf) }
+                                    onGenerateReport = { isPdf -> analyticsViewModel.generateReport(isPdf) },
+                                    onDownloadServerExcel = { analyticsViewModel.downloadServerReport("xlsx") },
+                                    onDownloadServerPdf = { analyticsViewModel.downloadServerReport("pdf") },
+                                    onSendServerEmailDigest = { analyticsViewModel.sendServerEmailDigest() }
                                 )
                             }
 
@@ -343,6 +349,7 @@ fun CalorieCalcApp(
                                         appViewModel.setDataSourceConfig(mode, url)
                                     },
                                     onTestSpringConnection = { url -> appViewModel.testSpringConnection(url) },
+                                    onSyncSpringData = { appViewModel.syncSpringData() },
                                     onLogout = { appViewModel.logout() },
                                     onDeleteAccount = { appViewModel.deleteAccount(currentUser.id) }
                                 )
