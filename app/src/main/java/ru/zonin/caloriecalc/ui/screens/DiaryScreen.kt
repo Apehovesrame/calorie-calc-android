@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LunchDining
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -114,6 +115,7 @@ fun DiaryScreen(
     onDeleteEntry: (Long) -> Unit,
     onAddWater: (Int) -> Unit,
     onOpenQuickWeightDialog: (Double) -> Unit,
+    onOpenMeasurements: () -> Unit = {},
     onOpenGuide: () -> Unit = {}
 ) {
     val colors = LocalNutritionColors.current
@@ -333,6 +335,21 @@ fun DiaryScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Записать вес")
                     }
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        showQuickAddSheet = false
+                        onOpenMeasurements()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quick_add_measurements_button"),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Rounded.Straighten, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Замеры тела (плечи, грудь, талия, бёдра...)")
                 }
             }
         }

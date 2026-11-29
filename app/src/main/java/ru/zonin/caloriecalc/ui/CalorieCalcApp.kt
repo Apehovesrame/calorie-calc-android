@@ -187,6 +187,7 @@ fun CalorieCalcApp(
             }
         }
         var currentDestination by rememberSaveable { mutableStateOf(MainDestination.DIARY) }
+        var requestedHistorySubTab by rememberSaveable { mutableStateOf<Int?>(null) }
         var showGuideSheet by rememberSaveable { mutableStateOf(false) }
         if (currentDestination !in destinations) {
             currentDestination = MainDestination.DIARY
@@ -259,6 +260,10 @@ fun CalorieCalcApp(
                                     onOpenQuickWeightDialog = { weight ->
                                         analyticsViewModel.addMeasurement(weight, null, null, null, null, null, null, null)
                                     },
+                                    onOpenMeasurements = {
+                                        requestedHistorySubTab = 1
+                                        currentDestination = MainDestination.HISTORY
+                                    },
                                     onOpenGuide = { showGuideSheet = true }
                                 )
                             }
@@ -276,7 +281,9 @@ fun CalorieCalcApp(
                                     onGenerateReport = { isPdf -> analyticsViewModel.generateReport(isPdf) },
                                     onDownloadServerExcel = { analyticsViewModel.downloadServerReport("xlsx") },
                                     onDownloadServerPdf = { analyticsViewModel.downloadServerReport("pdf") },
-                                    onSendServerEmailDigest = { analyticsViewModel.sendServerEmailDigest() }
+                                    onSendServerEmailDigest = { analyticsViewModel.sendServerEmailDigest() },
+                                    requestedSubTab = requestedHistorySubTab,
+                                    onConsumeRequestedSubTab = { requestedHistorySubTab = null }
                                 )
                             }
 

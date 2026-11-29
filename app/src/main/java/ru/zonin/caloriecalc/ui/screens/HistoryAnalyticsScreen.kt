@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -97,12 +98,21 @@ fun HistoryAnalyticsScreen(
     onGenerateReport: (isPdf: Boolean) -> Unit,
     onDownloadServerExcel: () -> Unit = {},
     onDownloadServerPdf: () -> Unit = {},
-    onSendServerEmailDigest: () -> Unit = {}
+    onSendServerEmailDigest: () -> Unit = {},
+    requestedSubTab: Int? = null,
+    onConsumeRequestedSubTab: () -> Unit = {}
 ) {
     val colors = LocalNutritionColors.current
     val context = LocalContext.current
     var subTab by rememberSaveable { mutableIntStateOf(0) } // 0 = История, 1 = Замеры, 2 = Отчёты
     var showAddMeasurementDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(requestedSubTab) {
+        if (requestedSubTab != null) {
+            subTab = requestedSubTab.coerceIn(0, 2)
+            onConsumeRequestedSubTab()
+        }
+    }
 
     Column(
         modifier = Modifier
