@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -339,7 +338,7 @@ fun ProfileScreen(
             }
         }
 
-        // Тема оформления и уведомления
+        // Уведомления и напоминания
         item {
             Card(
                 modifier = Modifier
@@ -350,20 +349,9 @@ fun ProfileScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Rounded.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Оформление и уведомления", style = MaterialTheme.typography.titleMedium)
-                    }
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        AppThemeMode.entries.forEachIndexed { idx, mode ->
-                            SegmentedButton(
-                                selected = settings.themeMode == mode,
-                                onClick = { onSetThemeMode(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(idx, AppThemeMode.entries.size)
-                            ) {
-                                Text(mode.displayName)
-                            }
-                        }
+                        Text("Уведомления", style = MaterialTheme.typography.titleMedium)
                     }
 
                     val activeRemindersCount = listOf(
@@ -383,9 +371,9 @@ fun ProfileScreen(
                             .testTag("profile_notifications_btn"),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Rounded.Notifications, contentDescription = null)
+                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Push-напоминания и e-mail (активно: $activeRemindersCount)")
+                        Text("Настроить напоминания (активно: $activeRemindersCount)")
                     }
                 }
             }

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LunchDining
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -54,9 +55,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -81,6 +86,7 @@ import ru.zonin.caloriecalc.data.local.entity.ProductWithCategory
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeWithCategory
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
+import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.validation.InputValidators
 import ru.zonin.caloriecalc.ui.components.CalorieArcGauge
@@ -111,6 +117,8 @@ fun DiaryScreen(
     recipes: List<RecipeWithCategory>,
     recipeCategories: List<CategoryEntity>,
     isWideLayout: Boolean,
+    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    onSetThemeMode: (AppThemeMode) -> Unit = {},
     onSelectDate: (LocalDate) -> Unit,
     onShiftDate: (Long) -> Unit,
     onAddProductToMeal: (MealType, ProductEntity, Double) -> Unit,
@@ -129,6 +137,7 @@ fun DiaryScreen(
     var showQuickAddSheet by remember { mutableStateOf(false) }
     var showWeightQuickDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<DiaryEntryEntity?>(null) }
+    var showDiarySettingsDialog by rememberSaveable { mutableStateOf(false) }
     val expandedMeals = remember {
         mutableStateMapOf(
             MealType.BREAKFAST to true,
@@ -140,7 +149,13 @@ fun DiaryScreen(
 
     val dateFormatter = remember { DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru")) }
     val selectedDate = diaryState.selectedDate
-    val isToday = selectedDate == LocalDate.now()
+    val today = LocalDate.now()
+    val dateLabel = when (selectedDate) {
+        today -> "Сегодня, ${selectedDate.format(dateFormatter)}"
+        today.minusDays(1) -> "Вчера, ${selectedDate.format(dateFormatter)}"
+        today.plusDays(1) -> "Завтра, ${selectedDate.format(dateFormatter)}"
+        else -> selectedDate.format(dateFormatter)
+    }
 
     Scaffold(
         floatingActionButton = {
@@ -162,37 +177,64 @@ fun DiaryScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Заголовок и переключатель дат
+            // Заголовок и переключатель настроек дневника
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = if (isToday) "Сегодня, ${selectedDate.format(dateFormatter)}" else selectedDate.format(dateFormatter),
-                            style = MaterialTheme.typography.headlineMedium
-                        )
-                        Text(
-                            text = "${user.fullName} • Цель: ${user.goal.displayName}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!isToday) {
-                            TextButton(onClick = { onSelectDate(LocalDate.now()) }) {
-                                Text("Сегодня")
-                            }
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         IconButton(onClick = onOpenGuide, modifier = Modifier.testTag("diary_guide_btn")) {
                             Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Подсказки и формулы")
                         }
-                        IconButton(onClick = { onShiftDate(-1) }) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Дневник",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${user.fullName} • ${user.goal.displayName}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = { showDiarySettingsDialog = true },
+                            modifier = Modifier.testTag("diary_settings_btn")
+                        ) {
+                            Icon(Icons.Rounded.Tune, contentDescription = "Настройки дневника")
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = { onShiftDate(-1) },
+                            modifier = Modifier.testTag("diary_prev_day_btn")
+                        ) {
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день")
                         }
-                        IconButton(onClick = { onShiftDate(1) }) {
+                        Text(
+                            text = dateLabel,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onSelectDate(today) }
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                        IconButton(
+                            onClick = { onShiftDate(1) },
+                            modifier = Modifier.testTag("diary_next_day_btn")
+                        ) {
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Следующий день")
                         }
                     }
@@ -401,6 +443,56 @@ fun DiaryScreen(
             },
             onDismiss = { showWeightQuickDialog = false }
         )
+    }
+
+    if (showDiarySettingsDialog) {
+        ModalBottomSheet(
+            onDismissRequest = { showDiarySettingsDialog = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Настройки дневника",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Оформление",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Тема оформления",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    AppThemeMode.entries.forEachIndexed { idx, mode ->
+                        SegmentedButton(
+                            selected = themeMode == mode,
+                            onClick = { onSetThemeMode(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(idx, AppThemeMode.entries.size)
+                        ) {
+                            Text(mode.displayName, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = { showDiarySettingsDialog = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Готово")
+                }
+            }
+        }
     }
 }
 

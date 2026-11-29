@@ -244,6 +244,8 @@ fun CalorieCalcApp(
                                     recipes = catalogState.recipes,
                                     recipeCategories = catalogState.recipeCategories,
                                     isWideLayout = isWideLayout,
+                                    themeMode = session.settings.themeMode,
+                                    onSetThemeMode = { appViewModel.setThemeMode(it) },
                                     onSelectDate = { diaryViewModel.selectDate(it) },
                                     onShiftDate = { diaryViewModel.shiftDate(it) },
                                     onAddProductToMeal = { meal, prod, grams ->
