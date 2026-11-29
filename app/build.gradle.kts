@@ -64,6 +64,7 @@ dokka {
         outputDirectory.set(layout.buildDirectory.dir("docs/html"))
         failOnWarning.set(false)
         suppressInheritedMembers.set(false)
+        includes.from("module.md")
     }
 }
 
