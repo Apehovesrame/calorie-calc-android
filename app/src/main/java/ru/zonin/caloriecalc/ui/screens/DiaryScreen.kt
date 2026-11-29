@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BakeryDining
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DinnerDining
 import androidx.compose.material.icons.rounded.Edit
@@ -66,10 +67,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
@@ -114,6 +118,7 @@ fun DiaryScreen(
     onUpdateEntryWeight: (DiaryEntryEntity, Double) -> Unit,
     onDeleteEntry: (Long) -> Unit,
     onAddWater: (Int) -> Unit,
+    onSetWaterTotal: (Int) -> Unit = {},
     onUndoWater: () -> Unit = {},
     onOpenQuickWeightDialog: (Double) -> Unit,
     onOpenMeasurements: () -> Unit = {},
@@ -217,9 +222,10 @@ fun DiaryScreen(
                         WaterTrackerCard(
                             waterTotalMl = diaryState.waterTotalMl,
                             waterTargetMl = user.waterTargetMl,
-                            canUndoWater = diaryState.waterLogs.isNotEmpty(),
-                            onAddWater = onAddWater,
-                            onUndoWater = onUndoWater,
+                            onSetWaterTotal = onSetWaterTotal,
+                            onAdjustWater = { delta ->
+                                onSetWaterTotal((diaryState.waterTotalMl + delta).coerceIn(0, 5000))
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -229,9 +235,10 @@ fun DiaryScreen(
                         WaterTrackerCard(
                             waterTotalMl = diaryState.waterTotalMl,
                             waterTargetMl = user.waterTargetMl,
-                            canUndoWater = diaryState.waterLogs.isNotEmpty(),
-                            onAddWater = onAddWater,
-                            onUndoWater = onUndoWater
+                            onSetWaterTotal = onSetWaterTotal,
+                            onAdjustWater = { delta ->
+                                onSetWaterTotal((diaryState.waterTotalMl + delta).coerceIn(0, 5000))
+                            }
                         )
                     }
                 }
@@ -502,14 +509,14 @@ private fun NutritionDashboardCard(
 private fun WaterTrackerCard(
     waterTotalMl: Int,
     waterTargetMl: Int,
-    canUndoWater: Boolean,
-    onAddWater: (Int) -> Unit,
-    onUndoWater: () -> Unit,
+    onSetWaterTotal: (Int) -> Unit,
+    onAdjustWater: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNutritionColors.current
     val safeTarget = waterTargetMl.coerceAtLeast(500)
     val progress = (waterTotalMl.toFloat() / safeTarget.toFloat()).coerceIn(0f, 1f)
+    var showEditWaterModal by rememberSaveable { mutableStateOf(false) }
 
     Card(
         modifier = modifier
@@ -534,53 +541,201 @@ private fun WaterTrackerCard(
                 }
                 Text(
                     text = "$waterTotalMl / $safeTarget мл",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = colors.water,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
+            }
+
+            // Компактная панель `−  0.00  +` (нажатие на центр открывает окно редактирования в мл)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, colors.cardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { onAdjustWater(-250) },
+                        enabled = waterTotalMl > 0,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .testTag("water_undo_btn")
+                    ) {
+                        Text(
+                            text = "−",
+                            fontSize = 26.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showEditWaterModal = true }
+                            .padding(vertical = 4.dp)
+                            .testTag("water_edit_center"),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "%.2f", waterTotalMl / 1000.0),
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Вода, л",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    TextButton(
+                        onClick = { onAdjustWater(250) },
+                        modifier = Modifier
+                            .size(52.dp)
+                            .testTag("water_add_250")
+                    ) {
+                        Text(
+                            text = "+",
+                            fontSize = 26.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
 
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
                 color = colors.water
             )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onUndoWater,
-                    enabled = canUndoWater,
-                    modifier = Modifier.testTag("water_undo_btn"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    Text("−", fontWeight = FontWeight.Bold)
-                }
-                FilledTonalButton(
-                    onClick = { onAddWater(250) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("water_add_250"),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("+250 мл")
-                }
-                FilledTonalButton(
-                    onClick = { onAddWater(500) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("+500 мл")
-                }
-            }
         }
     }
+
+    if (showEditWaterModal) {
+        EditWaterDialog(
+            initialMl = waterTotalMl,
+            onSave = { exactMl ->
+                onSetWaterTotal(exactMl)
+                showEditWaterModal = false
+            },
+            onDismiss = { showEditWaterModal = false }
+        )
+    }
+}
+
+@Composable
+private fun EditWaterDialog(
+    initialMl: Int,
+    onSave: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var mlText by rememberSaveable { mutableStateOf(initialMl.coerceIn(0, 5000).toString()) }
+    val currentMl = mlText.trim().toIntOrNull()?.coerceIn(0, 5000) ?: 0
+    val minusColor = Color(0xFFEF5350)
+    val plusColor = Color(0xFF3B82F6)
+
+    fun shift(delta: Int) {
+        mlText = (currentMl + delta).coerceIn(0, 5000).toString()
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Вода, мл",
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(-50, -100, -200).forEach { delta ->
+                            OutlinedButton(
+                                onClick = { shift(delta) },
+                                border = BorderStroke(1.dp, minusColor),
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Text("$delta", color = minusColor, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = mlText,
+                        onValueChange = { raw ->
+                            val filtered = raw.filter { it.isDigit() }.take(4)
+                            mlText = filtered
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = MaterialTheme.typography.headlineLarge.copy(textAlign = TextAlign.Center),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(50, 100, 200).forEach { delta ->
+                            OutlinedButton(
+                                onClick = { shift(delta) },
+                                border = BorderStroke(1.dp, plusColor),
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Text("+$delta", color = plusColor, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { mlText = "0" },
+                        shape = CircleShape,
+                        modifier = Modifier.size(52.dp),
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text("0", fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    OutlinedButton(
+                        onClick = { onSave(currentMl) },
+                        shape = CircleShape,
+                        border = BorderStroke(1.5.dp, plusColor),
+                        modifier = Modifier.size(52.dp),
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Icon(Icons.Rounded.Check, contentDescription = "Сохранить", tint = plusColor)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Закрыть") }
+        }
+    )
 }
 
 @Composable

@@ -34,4 +34,13 @@ class ReminderTimeCalculatorTest {
         val delayMs = ReminderTimeCalculator.computeDelayMillisUntil("08:30", now)
         assertEquals((17L * 60L + 30L) * 60L * 1000L, delayMs)
     }
+
+    @Test
+    fun `computeDelayMillisUntilWeekly schedules next matching weekday`() {
+        // 2026-11-30 is Monday (1). Next Monday 07:30 after 10:00 -> +7 days - 2.5h.
+        val now = LocalDateTime.of(2026, 11, 30, 10, 0)
+        val delayMs = ReminderTimeCalculator.computeDelayMillisUntilWeekly(1, "07:30", now)
+        val expectedMs = ((7L * 24L * 60L) - (2L * 60L + 30L)) * 60L * 1000L
+        assertEquals(expectedMs, delayMs)
+    }
 }

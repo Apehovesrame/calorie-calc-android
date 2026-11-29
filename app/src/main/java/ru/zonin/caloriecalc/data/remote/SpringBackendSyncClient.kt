@@ -11,6 +11,7 @@ import ru.zonin.caloriecalc.data.local.entity.RecipeIngredientEntity
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
 import ru.zonin.caloriecalc.data.preferences.AppPreferences
+import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import ru.zonin.caloriecalc.data.remote.SpringSyncMappers.toLocalEntity
 import ru.zonin.caloriecalc.data.remote.SpringSyncMappers.toLocalUserEntity
 import ru.zonin.caloriecalc.domain.model.ActivityLevel
@@ -313,6 +314,40 @@ class SpringBackendSyncClient(
         }
     }
 
+    suspend fun pushSetWaterTotal(dateIso: String, amountMl: Int) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            api.setWaterTotal(bearer, SetWaterRequestDto(dateIso = dateIso, amountMl = amountMl.coerceIn(0, 5000)))
+        }
+    }
+
+    suspend fun pushNotifications(prefs: NotificationPreferences) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            api.updateNotificationPreferences(
+                bearer,
+                NotificationPreferencesDto(
+                    breakfastEnabled = prefs.breakfastEnabled,
+                    breakfastTime = prefs.breakfastTime,
+                    snackEnabled = prefs.snackEnabled,
+                    snackTime = prefs.snackTime,
+                    lunchEnabled = prefs.lunchEnabled,
+                    lunchTime = prefs.lunchTime,
+                    dinnerEnabled = prefs.dinnerEnabled,
+                    dinnerTime = prefs.dinnerTime,
+                    waterEnabled = prefs.waterEnabled,
+                    waterTimes = prefs.waterTimesList,
+                    activityEnabled = prefs.activityEnabled,
+                    activityTime = prefs.activityTime,
+                    weighInEnabled = prefs.weighInEnabled,
+                    weighInDayOfWeek = prefs.weighInDayOfWeek,
+                    weighInTime = prefs.weighInTime,
+                    emailDigestEnabled = prefs.emailDigestEnabled
+                )
+            )
+        }
+    }
+
     suspend fun pushDeleteWaterLog(localLog: WaterLogEntity) {
         val (api, bearer) = activeContext() ?: return
         runCatching {
@@ -561,6 +596,31 @@ class SpringBackendSyncClient(
             trackingDao.deleteWaterLogsForDate(localUser.id, todayIso)
             val logs = waterResp.body()!!.map { it.toLocalEntity(localUser.id) }
             if (logs.isNotEmpty()) trackingDao.insertWaterLogs(logs)
+        }
+
+        val notifResp = runCatching { api.getNotificationPreferences(bearer) }.getOrNull()
+        if (notifResp != null && notifResp.isSuccessful && notifResp.body() != null) {
+            val n = notifResp.body()!!
+            preferences.updateNotifications(
+                NotificationPreferences(
+                    breakfastEnabled = n.breakfastEnabled,
+                    breakfastTime = n.breakfastTime,
+                    snackEnabled = n.snackEnabled,
+                    snackTime = n.snackTime,
+                    lunchEnabled = n.lunchEnabled,
+                    lunchTime = n.lunchTime,
+                    dinnerEnabled = n.dinnerEnabled,
+                    dinnerTime = n.dinnerTime,
+                    waterEnabled = n.waterEnabled,
+                    waterTimesCsv = n.waterTimes.joinToString(",").ifBlank { "12:00" },
+                    activityEnabled = n.activityEnabled,
+                    activityTime = n.activityTime,
+                    weighInEnabled = n.weighInEnabled,
+                    weighInDayOfWeek = n.weighInDayOfWeek.coerceIn(1, 7),
+                    weighInTime = n.weighInTime,
+                    emailDigestEnabled = n.emailDigestEnabled
+                )
+            )
         }
 
         return Triple(remoteProds.size, remoteRecipes.size, syncedEntriesCount)

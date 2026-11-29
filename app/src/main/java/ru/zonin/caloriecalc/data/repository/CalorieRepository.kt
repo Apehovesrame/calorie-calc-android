@@ -323,8 +323,10 @@ class CalorieRepository(
     suspend fun setDataSourceConfig(mode: DataSourceMode, baseUrl: String) =
         preferences.setDataSourceConfig(mode, baseUrl)
 
-    suspend fun updateNotifications(notifications: NotificationPreferences) =
+    suspend fun updateNotifications(notifications: NotificationPreferences) {
         preferences.updateNotifications(notifications)
+        springSync.pushNotifications(notifications)
+    }
 
     /** Проверяет доступность Spring Boot REST API по заданному URL. */
     suspend fun testSpringBackendConnection(baseUrl: String): Result<String> {
@@ -608,6 +610,22 @@ class CalorieRepository(
         springSync.pushAddWater(dateIso, cleanAmount)
     }
 
+    suspend fun setWaterTotal(userId: Long, dateIso: String, amountMl: Int) {
+        val cleanAmount = amountMl.coerceIn(0, 5000)
+        trackingDao.deleteWaterLogsForDate(userId, dateIso)
+        if (cleanAmount > 0) {
+            trackingDao.insertWaterLog(
+                WaterLogEntity(
+                    userId = userId,
+                    dateIso = dateIso,
+                    amountMl = cleanAmount,
+                    timeHhMm = LocalTime.now().format(timeFormatter)
+                )
+            )
+        }
+        springSync.pushSetWaterTotal(dateIso, cleanAmount)
+    }
+
     suspend fun deleteWaterLog(id: Long) {
         val existing = trackingDao.getWaterLogById(id)
         trackingDao.deleteWaterLogById(id)
@@ -620,11 +638,24 @@ class CalorieRepository(
         trackingDao.observeMeasurements(userId)
 
     suspend fun addMeasurement(measurement: BodyMeasurementEntity) {
-        trackingDao.insertMeasurement(measurement)
-        userDao.findById(measurement.userId)?.let { user ->
-            userDao.updateUser(user.copy(weightKg = measurement.weightKg))
+        val previousList = trackingDao.observeMeasurements(measurement.userId).first()
+        var merged = measurement
+        for (prev in previousList) {
+            merged = merged.copy(
+                shouldersCm = merged.shouldersCm ?: prev.shouldersCm,
+                chestCm = merged.chestCm ?: prev.chestCm,
+                armsCm = merged.armsCm ?: prev.armsCm,
+                waistCm = merged.waistCm ?: prev.waistCm,
+                abdomenCm = merged.abdomenCm ?: prev.abdomenCm,
+                hipsCm = merged.hipsCm ?: prev.hipsCm,
+                thighCm = merged.thighCm ?: prev.thighCm
+            )
         }
-        springSync.pushAddMeasurement(measurement)
+        trackingDao.insertMeasurement(merged)
+        userDao.findById(merged.userId)?.let { user ->
+            userDao.updateUser(user.copy(weightKg = merged.weightKg))
+        }
+        springSync.pushAddMeasurement(merged)
     }
 
     suspend fun deleteMeasurement(id: Long) {

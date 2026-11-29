@@ -2,10 +2,8 @@ package ru.zonin.caloriecalc.notifications
 
 import android.content.Context
 import androidx.work.Data
-import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import java.util.concurrent.TimeUnit
@@ -13,8 +11,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Планировщик системных push-уведомлений на базе [WorkManager].
  *
- * Синхронизирует расписание ежедневных напоминаний о приёмах пищи и взвешивании,
- * а также периодического трекера воды с настройками пользователя из DataStore.
+ * Синхронизирует расписание ежедневных напоминаний о приёмах пищи, воде, активности
+ * и еженедельном взвешивании с настройками пользователя из DataStore.
  */
 class ReminderScheduler(private val context: Context) {
 
@@ -36,6 +34,14 @@ class ReminderScheduler(private val context: Context) {
             body = "Запишите утренний приём пищи в CalorieCalc, чтобы отслеживать норму КБЖУ."
         )
         scheduleOrCancelDaily(
+            enabled = prefs.snackEnabled,
+            type = "SNACK",
+            timeHhMm = prefs.snackTime,
+            notifId = 2004,
+            title = "Пора перекусить",
+            body = "Сделайте полезный перекус и отметьте его в приложении."
+        )
+        scheduleOrCancelDaily(
             enabled = prefs.lunchEnabled,
             type = "LUNCH",
             timeHhMm = prefs.lunchTime,
@@ -52,45 +58,36 @@ class ReminderScheduler(private val context: Context) {
             body = "Подведите итоги дня: запишите ужин и проверьте остаток калорий."
         )
         scheduleOrCancelDaily(
-            enabled = prefs.snackEnabled,
-            type = "SNACK",
-            timeHhMm = prefs.snackTime,
-            notifId = 2004,
-            title = "Пора перекусить",
-            body = "Сделайте полезный перекус и отметьте его в приложении."
+            enabled = prefs.activityEnabled,
+            type = "ACTIVITY",
+            timeHhMm = prefs.activityTime,
+            notifId = 2007,
+            title = "Физическая активность",
+            body = "Время тренировки или прогулки! Поддерживайте активность."
         )
-        scheduleOrCancelDaily(
+        scheduleOrCancelWeekly(
             enabled = prefs.weighInEnabled,
             type = "WEIGH_IN",
+            dayOfWeekIso = prefs.weighInDayOfWeek,
             timeHhMm = prefs.weighInTime,
             notifId = 2005,
-            title = "Утреннее взвешивание",
+            title = "Взвешивание и замеры",
             body = "Обновите вес и замеры тела, чтобы видеть динамику и актуальный ИМТ."
         )
 
-        if (prefs.waterEnabled) {
-            val interval = prefs.waterIntervalHours.coerceIn(1, 6).toLong()
-            val waterWork = PeriodicWorkRequestBuilder<MealReminderWorker>(interval, TimeUnit.HOURS)
-                .setInitialDelay(interval, TimeUnit.HOURS)
-                .setInputData(
-                    Data.Builder()
-                        .putString(MealReminderWorker.KEY_TYPE, "WATER")
-                        .putString(MealReminderWorker.KEY_TITLE, "Водный баланс")
-                        .putString(MealReminderWorker.KEY_BODY, "Выпейте стакан воды (250 мл) и отметьте в трекере.")
-                        .putInt(MealReminderWorker.KEY_NOTIF_ID, 2006)
-                        .putBoolean(MealReminderWorker.KEY_IS_DAILY, false)
-                        .build()
-                )
-                .addTag(MealReminderWorker.TAG_ALL_REMINDERS)
-                .build()
-
-            workManager.enqueueUniquePeriodicWork(
-                MealReminderWorker.uniqueName("WATER"),
-                ExistingPeriodicWorkPolicy.UPDATE,
-                waterWork
+        // Отменяем старую периодическую задачу WATER и планируем точные времена из списка
+        workManager.cancelUniqueWork(MealReminderWorker.uniqueName("WATER"))
+        val waterTimes = if (prefs.waterEnabled) prefs.waterTimesList else emptyList()
+        for (i in 0 until 12) {
+            val time = waterTimes.getOrNull(i)
+            scheduleOrCancelDaily(
+                enabled = time != null,
+                type = "WATER_$i",
+                timeHhMm = time ?: "12:00",
+                notifId = 2100 + i,
+                title = "Водный баланс",
+                body = "Выпейте стакан воды (250 мл) и отметьте в трекере."
             )
-        } else {
-            workManager.cancelUniqueWork(MealReminderWorker.uniqueName("WATER"))
         }
     }
 
@@ -130,6 +127,40 @@ class ReminderScheduler(private val context: Context) {
                     .putInt(MealReminderWorker.KEY_NOTIF_ID, notifId)
                     .putString(MealReminderWorker.KEY_TIME, timeHhMm)
                     .putBoolean(MealReminderWorker.KEY_IS_DAILY, true)
+                    .build()
+            )
+            .addTag(MealReminderWorker.TAG_ALL_REMINDERS)
+            .build()
+
+        workManager.enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    private fun scheduleOrCancelWeekly(
+        enabled: Boolean,
+        type: String,
+        dayOfWeekIso: Int,
+        timeHhMm: String,
+        notifId: Int,
+        title: String,
+        body: String
+    ) {
+        val uniqueName = MealReminderWorker.uniqueName(type)
+        if (!enabled) {
+            workManager.cancelUniqueWork(uniqueName)
+            return
+        }
+        val delayMs = ReminderTimeCalculator.computeDelayMillisUntilWeekly(dayOfWeekIso, timeHhMm)
+        val request = OneTimeWorkRequestBuilder<MealReminderWorker>()
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .setInputData(
+                Data.Builder()
+                    .putString(MealReminderWorker.KEY_TYPE, type)
+                    .putString(MealReminderWorker.KEY_TITLE, title)
+                    .putString(MealReminderWorker.KEY_BODY, body)
+                    .putInt(MealReminderWorker.KEY_NOTIF_ID, notifId)
+                    .putString(MealReminderWorker.KEY_TIME, timeHhMm)
+                    .putBoolean(MealReminderWorker.KEY_IS_WEEKLY, true)
+                    .putInt(MealReminderWorker.KEY_DAY_OF_WEEK, dayOfWeekIso)
                     .build()
             )
             .addTag(MealReminderWorker.TAG_ALL_REMINDERS)

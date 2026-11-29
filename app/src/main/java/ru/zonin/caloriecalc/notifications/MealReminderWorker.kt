@@ -25,6 +25,8 @@ class MealReminderWorker(
         val notificationId = inputData.getInt(KEY_NOTIF_ID, 1001)
         val timeHhMm = inputData.getString(KEY_TIME)
         val isDaily = inputData.getBoolean(KEY_IS_DAILY, false)
+        val isWeekly = inputData.getBoolean(KEY_IS_WEEKLY, false)
+        val dayOfWeek = inputData.getInt(KEY_DAY_OF_WEEK, 1)
 
         ReminderNotificationManager.showNotification(
             context = applicationContext,
@@ -33,9 +35,13 @@ class MealReminderWorker(
             body = body
         )
 
-        // Ежедневные напоминания перепланируются ровно на заданный час следующего дня
-        if (isDaily && !timeHhMm.isNullOrBlank()) {
-            val nextDelay = ReminderTimeCalculator.computeDelayMillisUntil(timeHhMm)
+        // Ежедневные или еженедельные напоминания перепланируются на следующий цикл
+        if ((isDaily || isWeekly) && !timeHhMm.isNullOrBlank()) {
+            val nextDelay = if (isWeekly) {
+                ReminderTimeCalculator.computeDelayMillisUntilWeekly(dayOfWeek, timeHhMm)
+            } else {
+                ReminderTimeCalculator.computeDelayMillisUntil(timeHhMm)
+            }
             val nextRequest = OneTimeWorkRequestBuilder<MealReminderWorker>()
                 .setInitialDelay(nextDelay, TimeUnit.MILLISECONDS)
                 .setInputData(
@@ -45,7 +51,9 @@ class MealReminderWorker(
                         .putString(KEY_BODY, body)
                         .putInt(KEY_NOTIF_ID, notificationId)
                         .putString(KEY_TIME, timeHhMm)
-                        .putBoolean(KEY_IS_DAILY, true)
+                        .putBoolean(KEY_IS_DAILY, isDaily)
+                        .putBoolean(KEY_IS_WEEKLY, isWeekly)
+                        .putInt(KEY_DAY_OF_WEEK, dayOfWeek)
                         .build()
                 )
                 .addTag(TAG_ALL_REMINDERS)
@@ -68,6 +76,8 @@ class MealReminderWorker(
         const val KEY_NOTIF_ID = "reminder_notif_id"
         const val KEY_TIME = "reminder_time"
         const val KEY_IS_DAILY = "reminder_is_daily"
+        const val KEY_IS_WEEKLY = "reminder_is_weekly"
+        const val KEY_DAY_OF_WEEK = "reminder_day_of_week"
         const val TAG_ALL_REMINDERS = "calorie_calc_reminders_tag"
 
         fun uniqueName(type: String): String = "calorie_reminder_$type"

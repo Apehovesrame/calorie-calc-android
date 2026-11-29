@@ -218,7 +218,28 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
     }
 
     /**
-     * Удаляет последнюю запись воды за выбранный день (действие кнопки «−»).
+     * Устанавливает точный объём воды за выбранную дату (мл).
+     */
+    fun setWaterTotal(amountMl: Int) {
+        val userId = currentUserState.value?.id ?: return
+        val dateIso = selectedDateFlow.value.toString()
+        val safeMl = amountMl.coerceIn(0, 5000)
+        viewModelScope.launch {
+            repository.setWaterTotal(userId, dateIso, safeMl)
+            feedbackFlow.value = "Вода: $safeMl мл"
+        }
+    }
+
+    /**
+     * Изменяет текущий объём воды на [deltaMl] (например, `+250` или `-250` мл).
+     */
+    fun adjustWater(deltaMl: Int) {
+        val next = (uiState.value.waterTotalMl + deltaMl).coerceIn(0, 5000)
+        setWaterTotal(next)
+    }
+
+    /**
+     * Удаляет последнюю запись воды за выбранный день.
      */
     fun undoLastWaterLog() {
         val lastLog = uiState.value.waterLogs.firstOrNull() ?: return

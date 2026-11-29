@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,7 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
@@ -43,6 +47,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -363,10 +368,11 @@ fun ProfileScreen(
 
                     val activeRemindersCount = listOf(
                         settings.notifications.breakfastEnabled,
+                        settings.notifications.snackEnabled,
                         settings.notifications.lunchEnabled,
                         settings.notifications.dinnerEnabled,
-                        settings.notifications.snackEnabled,
                         settings.notifications.waterEnabled,
+                        settings.notifications.activityEnabled,
                         settings.notifications.weighInEnabled
                     ).count { it }
 
@@ -1017,18 +1023,23 @@ private fun NotificationSettingsDialog(
 
     var breakfast by rememberSaveable { mutableStateOf(prefs.breakfastEnabled) }
     var breakfastTime by rememberSaveable { mutableStateOf(prefs.breakfastTime) }
+    var snack by rememberSaveable { mutableStateOf(prefs.snackEnabled) }
+    var snackTime by rememberSaveable { mutableStateOf(prefs.snackTime) }
     var lunch by rememberSaveable { mutableStateOf(prefs.lunchEnabled) }
     var lunchTime by rememberSaveable { mutableStateOf(prefs.lunchTime) }
     var dinner by rememberSaveable { mutableStateOf(prefs.dinnerEnabled) }
     var dinnerTime by rememberSaveable { mutableStateOf(prefs.dinnerTime) }
-    var snack by rememberSaveable { mutableStateOf(prefs.snackEnabled) }
-    var snackTime by rememberSaveable { mutableStateOf(prefs.snackTime) }
     var water by rememberSaveable { mutableStateOf(prefs.waterEnabled) }
-    var waterInterval by rememberSaveable { mutableIntStateOf(prefs.waterIntervalHours) }
+    var waterTimes by rememberSaveable { mutableStateOf(prefs.waterTimesList) }
+    var activity by rememberSaveable { mutableStateOf(prefs.activityEnabled) }
+    var activityTime by rememberSaveable { mutableStateOf(prefs.activityTime) }
     var weigh by rememberSaveable { mutableStateOf(prefs.weighInEnabled) }
+    var weighDay by rememberSaveable { mutableIntStateOf(prefs.weighInDayOfWeek.coerceIn(1, 7)) }
     var weighTime by rememberSaveable { mutableStateOf(prefs.weighInTime) }
     var email by rememberSaveable { mutableStateOf(prefs.emailDigestEnabled) }
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val dayShortNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 
     fun ensurePermissionIfNeeded() {
         if (!hasPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -1038,11 +1049,11 @@ private fun NotificationSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Системные push и e-mail") },
+        title = { Text("Уведомления") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (!hasPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     OutlinedButton(
@@ -1053,8 +1064,12 @@ private fun NotificationSettingsDialog(
                     }
                 }
 
+                Text("Приёмы пищи", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 TimedNotifRow("Завтрак", breakfast, breakfastTime, { breakfast = it; if (it) ensurePermissionIfNeeded() }) {
                     breakfastTime = it; errorText = null
+                }
+                TimedNotifRow("Перекус", snack, snackTime, { snack = it; if (it) ensurePermissionIfNeeded() }) {
+                    snackTime = it; errorText = null
                 }
                 TimedNotifRow("Обед", lunch, lunchTime, { lunch = it; if (it) ensurePermissionIfNeeded() }) {
                     lunchTime = it; errorText = null
@@ -1062,28 +1077,75 @@ private fun NotificationSettingsDialog(
                 TimedNotifRow("Ужин", dinner, dinnerTime, { dinner = it; if (it) ensurePermissionIfNeeded() }) {
                     dinnerTime = it; errorText = null
                 }
-                TimedNotifRow("Перекус", snack, snackTime, { snack = it; if (it) ensurePermissionIfNeeded() }) {
-                    snackTime = it; errorText = null
-                }
-                TimedNotifRow("Взвешивание", weigh, weighTime, { weigh = it; if (it) ensurePermissionIfNeeded() }) {
-                    weighTime = it; errorText = null
-                }
 
+                HorizontalDivider()
+                Text("Вода", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Напоминание о воде", style = MaterialTheme.typography.bodyMedium)
+                    Text("Напоминания о воде", style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = water, onCheckedChange = { water = it; if (it) ensurePermissionIfNeeded() })
                 }
                 if (water) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(1, 2, 3, 4).forEach { hrs ->
+                    waterTimes.forEachIndexed { idx, timeVal ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Вода #${idx + 1}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            OutlinedTextField(
+                                value = timeVal,
+                                onValueChange = { updated ->
+                                    waterTimes = waterTimes.toMutableList().also { it[idx] = updated }
+                                    errorText = null
+                                },
+                                singleLine = true,
+                                label = { Text("ЧЧ:ММ") },
+                                modifier = Modifier.width(96.dp)
+                            )
+                            if (waterTimes.size > 1) {
+                                IconButton(onClick = {
+                                    waterTimes = waterTimes.toMutableList().also { it.removeAt(idx) }
+                                }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Удалить время")
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (waterTimes.size < 12) {
+                                val lastHour = waterTimes.lastOrNull()?.substringBefore(':')?.toIntOrNull() ?: 12
+                                val nextHour = ((lastHour + 2) % 24).toString().padStart(2, '0')
+                                waterTimes = waterTimes + "$nextHour:00"
+                            }
+                        },
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Добавить ещё")
+                    }
+                }
+
+                HorizontalDivider()
+                Text("Другие", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                TimedNotifRow("Активность", activity, activityTime, { activity = it; if (it) ensurePermissionIfNeeded() }) {
+                    activityTime = it; errorText = null
+                }
+                TimedNotifRow("Вес", weigh, weighTime, { weigh = it; if (it) ensurePermissionIfNeeded() }) {
+                    weighTime = it; errorText = null
+                }
+                if (weigh) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items((1..7).toList()) { dayIdx ->
                             FilterChip(
-                                selected = waterInterval == hrs,
-                                onClick = { waterInterval = hrs },
-                                label = { Text("Раз в $hrs ч") }
+                                selected = weighDay == dayIdx,
+                                onClick = { weighDay = dayIdx },
+                                label = { Text(dayShortNames[dayIdx - 1]) }
                             )
                         }
                     }
@@ -1124,25 +1186,30 @@ private fun NotificationSettingsDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val timesValid = listOf(breakfastTime, lunchTime, dinnerTime, snackTime, weighTime)
-                        .all { ReminderTimeCalculator.isValidTimeHhMm(it) }
+                    val allTimes = listOf(breakfastTime, snackTime, lunchTime, dinnerTime, activityTime, weighTime) +
+                        (if (water) waterTimes else emptyList())
+                    val timesValid = allTimes.all { ReminderTimeCalculator.isValidTimeHhMm(it) }
                     if (!timesValid) {
-                        errorText = "Укажите время в формате ЧЧ:ММ (например, 08:30)"
+                        errorText = "Укажите время в формате ЧЧ:ММ (например, 08:00)"
                         return@Button
                     }
+                    val cleanedWater = waterTimes.map { it.trim() }.distinct().ifEmpty { listOf("12:00") }
                     onSave(
                         prefs.copy(
                             breakfastEnabled = breakfast,
                             breakfastTime = breakfastTime.trim(),
+                            snackEnabled = snack,
+                            snackTime = snackTime.trim(),
                             lunchEnabled = lunch,
                             lunchTime = lunchTime.trim(),
                             dinnerEnabled = dinner,
                             dinnerTime = dinnerTime.trim(),
-                            snackEnabled = snack,
-                            snackTime = snackTime.trim(),
                             waterEnabled = water,
-                            waterIntervalHours = waterInterval,
+                            waterTimesCsv = cleanedWater.joinToString(","),
+                            activityEnabled = activity,
+                            activityTime = activityTime.trim(),
                             weighInEnabled = weigh,
+                            weighInDayOfWeek = weighDay.coerceIn(1, 7),
                             weighInTime = weighTime.trim(),
                             emailDigestEnabled = email
                         )

@@ -219,6 +219,12 @@ data class AddWaterRequestDto(
     val amountMl: Int
 )
 
+/** Запрос установки суточного объёма воды (`PUT /api/tracking/water`). */
+data class SetWaterRequestDto(
+    val dateIso: String,
+    val amountMl: Int
+)
+
 /** DTO замера тела и веса (`GET/POST /api/tracking/measurements`). */
 data class BodyMeasurementDto(
     val id: Long? = null,
@@ -252,6 +258,26 @@ data class NotificationStatusDto(
     val subject: String,
     val deliveryMode: String,
     val message: String
+)
+
+/** Настройки уведомлений пользователя (`GET/PUT /api/notifications/preferences`). */
+data class NotificationPreferencesDto(
+    val breakfastEnabled: Boolean,
+    val breakfastTime: String,
+    val snackEnabled: Boolean,
+    val snackTime: String,
+    val lunchEnabled: Boolean,
+    val lunchTime: String,
+    val dinnerEnabled: Boolean,
+    val dinnerTime: String,
+    val waterEnabled: Boolean,
+    val waterTimes: List<String>,
+    val activityEnabled: Boolean,
+    val activityTime: String,
+    val weighInEnabled: Boolean,
+    val weighInDayOfWeek: Int,
+    val weighInTime: String,
+    val emailDigestEnabled: Boolean
 )
 
 /**
@@ -380,6 +406,12 @@ interface SpringCalorieApi {
         @Body request: AddWaterRequestDto
     ): Response<WaterLogDto>
 
+    @PUT("api/tracking/water")
+    suspend fun setWaterTotal(
+        @Header("Authorization") bearerToken: String,
+        @Body request: SetWaterRequestDto
+    ): Response<List<WaterLogDto>>
+
     @DELETE("api/tracking/water/{id}")
     suspend fun deleteWaterLog(
         @Header("Authorization") bearerToken: String,
@@ -410,6 +442,17 @@ interface SpringCalorieApi {
         @Query("to") toDateIso: String,
         @Query("format") format: String
     ): Response<ResponseBody>
+
+    @GET("api/notifications/preferences")
+    suspend fun getNotificationPreferences(
+        @Header("Authorization") bearerToken: String
+    ): Response<NotificationPreferencesDto>
+
+    @PUT("api/notifications/preferences")
+    suspend fun updateNotificationPreferences(
+        @Header("Authorization") bearerToken: String,
+        @Body request: NotificationPreferencesDto
+    ): Response<NotificationPreferencesDto>
 
     @POST("api/notifications/send-digest")
     suspend fun sendDigestEmail(

@@ -19,19 +19,31 @@ private val Context.dataStore by preferencesDataStore(name = "calorie_calc_prefs
  */
 data class NotificationPreferences(
     val breakfastEnabled: Boolean = true,
-    val breakfastTime: String = "08:30",
-    val lunchEnabled: Boolean = true,
-    val lunchTime: String = "13:00",
-    val dinnerEnabled: Boolean = true,
-    val dinnerTime: String = "19:00",
+    val breakfastTime: String = "08:00",
     val snackEnabled: Boolean = false,
-    val snackTime: String = "16:00",
+    val snackTime: String = "10:00",
+    val lunchEnabled: Boolean = true,
+    val lunchTime: String = "12:00",
+    val dinnerEnabled: Boolean = true,
+    val dinnerTime: String = "18:00",
     val waterEnabled: Boolean = true,
+    val waterTimesCsv: String = "12:00",
     val waterIntervalHours: Int = 2,
+    val activityEnabled: Boolean = false,
+    val activityTime: String = "19:00",
     val weighInEnabled: Boolean = true,
-    val weighInTime: String = "09:00",
+    val weighInDayOfWeek: Int = 1,
+    val weighInTime: String = "07:30",
     val emailDigestEnabled: Boolean = true
-)
+) {
+    /** Разобранный список времён напоминаний о воде (`HH:mm`). */
+    val waterTimesList: List<String>
+        get() = waterTimesCsv.split(",")
+            .map { it.trim() }
+            .filter { it.matches(Regex("^([01]\\d|2[0-3]):[0-5]\\d$")) }
+            .distinct()
+            .ifEmpty { listOf("12:00") }
+}
 
 /**
  * Состояние пользовательских настроек приложения из Jetpack DataStore.
@@ -65,8 +77,12 @@ class AppPreferences(private val context: Context) {
         val NOTIF_SNACK = booleanPreferencesKey("notif_snack")
         val NOTIF_SNACK_TIME = stringPreferencesKey("notif_snack_time")
         val NOTIF_WATER = booleanPreferencesKey("notif_water")
+        val NOTIF_WATER_TIMES = stringPreferencesKey("notif_water_times")
         val NOTIF_WATER_INTERVAL = intPreferencesKey("notif_water_interval")
+        val NOTIF_ACTIVITY = booleanPreferencesKey("notif_activity")
+        val NOTIF_ACTIVITY_TIME = stringPreferencesKey("notif_activity_time")
         val NOTIF_WEIGH_IN = booleanPreferencesKey("notif_weigh_in")
+        val NOTIF_WEIGH_IN_DAY = intPreferencesKey("notif_weigh_in_day")
         val NOTIF_WEIGH_IN_TIME = stringPreferencesKey("notif_weigh_in_time")
         val NOTIF_EMAIL = booleanPreferencesKey("notif_email")
     }
@@ -83,17 +99,21 @@ class AppPreferences(private val context: Context) {
             springBaseUrl = prefs[Keys.SPRING_URL] ?: "http://10.0.2.2:8080/",
             notifications = NotificationPreferences(
                 breakfastEnabled = prefs[Keys.NOTIF_BREAKFAST] ?: true,
-                breakfastTime = prefs[Keys.NOTIF_BREAKFAST_TIME] ?: "08:30",
-                lunchEnabled = prefs[Keys.NOTIF_LUNCH] ?: true,
-                lunchTime = prefs[Keys.NOTIF_LUNCH_TIME] ?: "13:00",
-                dinnerEnabled = prefs[Keys.NOTIF_DINNER] ?: true,
-                dinnerTime = prefs[Keys.NOTIF_DINNER_TIME] ?: "19:00",
+                breakfastTime = prefs[Keys.NOTIF_BREAKFAST_TIME] ?: "08:00",
                 snackEnabled = prefs[Keys.NOTIF_SNACK] ?: false,
-                snackTime = prefs[Keys.NOTIF_SNACK_TIME] ?: "16:00",
+                snackTime = prefs[Keys.NOTIF_SNACK_TIME] ?: "10:00",
+                lunchEnabled = prefs[Keys.NOTIF_LUNCH] ?: true,
+                lunchTime = prefs[Keys.NOTIF_LUNCH_TIME] ?: "12:00",
+                dinnerEnabled = prefs[Keys.NOTIF_DINNER] ?: true,
+                dinnerTime = prefs[Keys.NOTIF_DINNER_TIME] ?: "18:00",
                 waterEnabled = prefs[Keys.NOTIF_WATER] ?: true,
+                waterTimesCsv = prefs[Keys.NOTIF_WATER_TIMES] ?: "12:00",
                 waterIntervalHours = (prefs[Keys.NOTIF_WATER_INTERVAL] ?: 2).coerceIn(1, 6),
+                activityEnabled = prefs[Keys.NOTIF_ACTIVITY] ?: false,
+                activityTime = prefs[Keys.NOTIF_ACTIVITY_TIME] ?: "19:00",
                 weighInEnabled = prefs[Keys.NOTIF_WEIGH_IN] ?: true,
-                weighInTime = prefs[Keys.NOTIF_WEIGH_IN_TIME] ?: "09:00",
+                weighInDayOfWeek = (prefs[Keys.NOTIF_WEIGH_IN_DAY] ?: 1).coerceIn(1, 7),
+                weighInTime = prefs[Keys.NOTIF_WEIGH_IN_TIME] ?: "07:30",
                 emailDigestEnabled = prefs[Keys.NOTIF_EMAIL] ?: true
             )
         )
@@ -133,8 +153,12 @@ class AppPreferences(private val context: Context) {
             prefs[Keys.NOTIF_SNACK] = notif.snackEnabled
             prefs[Keys.NOTIF_SNACK_TIME] = notif.snackTime
             prefs[Keys.NOTIF_WATER] = notif.waterEnabled
+            prefs[Keys.NOTIF_WATER_TIMES] = notif.waterTimesList.joinToString(",")
             prefs[Keys.NOTIF_WATER_INTERVAL] = notif.waterIntervalHours.coerceIn(1, 6)
+            prefs[Keys.NOTIF_ACTIVITY] = notif.activityEnabled
+            prefs[Keys.NOTIF_ACTIVITY_TIME] = notif.activityTime
             prefs[Keys.NOTIF_WEIGH_IN] = notif.weighInEnabled
+            prefs[Keys.NOTIF_WEIGH_IN_DAY] = notif.weighInDayOfWeek.coerceIn(1, 7)
             prefs[Keys.NOTIF_WEIGH_IN_TIME] = notif.weighInTime
             prefs[Keys.NOTIF_EMAIL] = notif.emailDigestEnabled
         }

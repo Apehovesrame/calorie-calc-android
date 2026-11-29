@@ -1,5 +1,6 @@
 package ru.zonin.caloriecalc.notifications
 
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -33,6 +34,28 @@ object ReminderTimeCalculator {
         var candidate = now.toLocalDate().atTime(targetTime)
         if (Duration.between(now, candidate).seconds < 30L) {
             candidate = candidate.plusDays(1)
+        }
+        return Duration.between(now, candidate).toMillis().coerceAtLeast(30_000L)
+    }
+
+    /**
+     * Вычисляет задержку в миллисекундах от [now] до ближайшего срабатывания
+     * в указанный день недели ([dayOfWeekIso] от 1=Пн до 7=Вс) и время [timeHhMm].
+     */
+    fun computeDelayMillisUntilWeekly(
+        dayOfWeekIso: Int,
+        timeHhMm: String,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Long {
+        val targetDay = DayOfWeek.of(dayOfWeekIso.coerceIn(1, 7))
+        val targetTime = runCatching {
+            LocalTime.parse(timeHhMm.trim(), TIME_FORMATTER)
+        }.getOrElse { LocalTime.of(7, 30) }
+
+        var daysUntil = (targetDay.value - now.dayOfWeek.value + 7) % 7
+        var candidate = now.toLocalDate().plusDays(daysUntil.toLong()).atTime(targetTime)
+        if (Duration.between(now, candidate).seconds < 30L) {
+            candidate = candidate.plusWeeks(1)
         }
         return Duration.between(now, candidate).toMillis().coerceAtLeast(30_000L)
     }

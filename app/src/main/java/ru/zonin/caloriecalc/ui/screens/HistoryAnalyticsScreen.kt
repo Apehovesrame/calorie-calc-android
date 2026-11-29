@@ -274,6 +274,7 @@ fun HistoryAnalyticsScreen(
 
             1 -> {
                 val latest = state.measurements.firstOrNull()
+                val mergedLatest = mergeLatestKnownMeasurements(state.measurements, user.id, user.weightKg)
                 val currentWeight = latest?.weightKg ?: user.weightKg
                 val bmiResult = NutritionCalculator.calculateBmi(currentWeight, user.heightCm)
 
@@ -326,9 +327,9 @@ fun HistoryAnalyticsScreen(
                         }
                     }
 
-                    latest?.let { m ->
+                    latest?.let {
                         item {
-                            MeasurementMetricsGrid(measurement = m)
+                            MeasurementMetricsGrid(measurement = mergedLatest)
                         }
                     }
 
@@ -537,8 +538,9 @@ fun HistoryAnalyticsScreen(
     }
 
     if (showAddMeasurementDialog) {
+        val mergedForForm = mergeLatestKnownMeasurements(state.measurements, user.id, user.weightKg)
         AddMeasurementDialog(
-            initialWeight = user.weightKg,
+            initialMeasurement = mergedForForm,
             onSave = { w, sh, ch, ar, wa, ab, hi, th ->
                 onAddMeasurement(w, sh, ch, ar, wa, ab, hi, th)
                 showAddMeasurementDialog = false
@@ -546,6 +548,42 @@ fun HistoryAnalyticsScreen(
             onDismiss = { showAddMeasurementDialog = false }
         )
     }
+}
+
+private fun mergeLatestKnownMeasurements(
+    measurements: List<BodyMeasurementEntity>,
+    userId: Long,
+    fallbackWeightKg: Double
+): BodyMeasurementEntity {
+    val first = measurements.firstOrNull()
+    var shoulders: Double? = null
+    var chest: Double? = null
+    var arms: Double? = null
+    var waist: Double? = null
+    var abdomen: Double? = null
+    var hips: Double? = null
+    var thigh: Double? = null
+    for (m in measurements) {
+        if (shoulders == null) shoulders = m.shouldersCm
+        if (chest == null) chest = m.chestCm
+        if (arms == null) arms = m.armsCm
+        if (waist == null) waist = m.waistCm
+        if (abdomen == null) abdomen = m.abdomenCm
+        if (hips == null) hips = m.hipsCm
+        if (thigh == null) thigh = m.thighCm
+    }
+    return BodyMeasurementEntity(
+        userId = userId,
+        dateIso = first?.dateIso ?: "",
+        weightKg = first?.weightKg ?: fallbackWeightKg,
+        shouldersCm = shoulders,
+        chestCm = chest,
+        armsCm = arms,
+        waistCm = waist,
+        abdomenCm = abdomen,
+        hipsCm = hips,
+        thighCm = thigh
+    )
 }
 
 @Composable
@@ -596,18 +634,20 @@ private fun MeasurementMetricsGrid(measurement: BodyMeasurementEntity) {
 
 @Composable
 private fun AddMeasurementDialog(
-    initialWeight: Double,
+    initialMeasurement: BodyMeasurementEntity,
     onSave: (Double, Double?, Double?, Double?, Double?, Double?, Double?, Double?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var weight by rememberSaveable { mutableStateOf(initialWeight.toString()) }
-    var shoulders by rememberSaveable { mutableStateOf("") }
-    var chest by rememberSaveable { mutableStateOf("") }
-    var arms by rememberSaveable { mutableStateOf("") }
-    var waist by rememberSaveable { mutableStateOf("") }
-    var abdomen by rememberSaveable { mutableStateOf("") }
-    var hips by rememberSaveable { mutableStateOf("") }
-    var thigh by rememberSaveable { mutableStateOf("") }
+    fun fmt(v: Double?): String = v?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
+
+    var weight by rememberSaveable { mutableStateOf(fmt(initialMeasurement.weightKg)) }
+    var shoulders by rememberSaveable { mutableStateOf(fmt(initialMeasurement.shouldersCm)) }
+    var chest by rememberSaveable { mutableStateOf(fmt(initialMeasurement.chestCm)) }
+    var arms by rememberSaveable { mutableStateOf(fmt(initialMeasurement.armsCm)) }
+    var waist by rememberSaveable { mutableStateOf(fmt(initialMeasurement.waistCm)) }
+    var abdomen by rememberSaveable { mutableStateOf(fmt(initialMeasurement.abdomenCm)) }
+    var hips by rememberSaveable { mutableStateOf(fmt(initialMeasurement.hipsCm)) }
+    var thigh by rememberSaveable { mutableStateOf(fmt(initialMeasurement.thighCm)) }
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun parseOpt(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
