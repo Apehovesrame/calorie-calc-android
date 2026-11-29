@@ -245,7 +245,17 @@ fun CalorieCalcApp(
                                     recipeCategories = catalogState.recipeCategories,
                                     isWideLayout = isWideLayout,
                                     themeMode = session.settings.themeMode,
+                                    diarySettings = session.settings.diarySettings,
                                     onSetThemeMode = { appViewModel.setThemeMode(it) },
+                                    onUpdateDiarySettings = { appViewModel.updateDiarySettings(it) },
+                                    onUpdateGoal = { goal ->
+                                        appViewModel.updateProfileParameters(
+                                            userId = currentUser.id,
+                                            goal = goal,
+                                            recalculateTargets = true
+                                        )
+                                    },
+                                    onNavigateToProfile = { currentDestination = MainDestination.PROFILE },
                                     onSelectDate = { diaryViewModel.selectDate(it) },
                                     onShiftDate = { diaryViewModel.shiftDate(it) },
                                     onAddProductToMeal = { meal, prod, grams ->

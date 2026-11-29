@@ -55,13 +55,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -86,7 +82,9 @@ import ru.zonin.caloriecalc.data.local.entity.ProductWithCategory
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeWithCategory
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
+import ru.zonin.caloriecalc.data.preferences.DiarySettings
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
+import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.validation.InputValidators
 import ru.zonin.caloriecalc.ui.components.CalorieArcGauge
@@ -118,7 +116,11 @@ fun DiaryScreen(
     recipeCategories: List<CategoryEntity>,
     isWideLayout: Boolean,
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    diarySettings: DiarySettings = DiarySettings(),
     onSetThemeMode: (AppThemeMode) -> Unit = {},
+    onUpdateDiarySettings: (DiarySettings) -> Unit = {},
+    onUpdateGoal: (FitnessGoal) -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
     onSelectDate: (LocalDate) -> Unit,
     onShiftDate: (Long) -> Unit,
     onAddProductToMeal: (MealType, ProductEntity, Double) -> Unit,
@@ -242,46 +244,54 @@ fun DiaryScreen(
             }
 
             // Горизонтальная лента недели
-            item {
-                WeekDateStrip(
-                    selectedDate = selectedDate,
-                    onSelectDate = onSelectDate
-                )
+            if (diarySettings.showWeekStrip) {
+                item {
+                    WeekDateStrip(
+                        selectedDate = selectedDate,
+                        onSelectDate = onSelectDate
+                    )
+                }
             }
 
             // Главный дашборд: КБЖУ + Вода (адаптивно: рядом на планшете, друг под другом на телефоне)
-            item {
-                if (isWideLayout) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        NutritionDashboardCard(
-                            user = user,
-                            diaryState = diaryState,
-                            modifier = Modifier.weight(1.3f)
-                        )
-                        WaterTrackerCard(
-                            waterTotalMl = diaryState.waterTotalMl,
-                            waterTargetMl = user.waterTargetMl,
-                            onSetWaterTotal = onSetWaterTotal,
-                            onAdjustWater = { delta ->
-                                onSetWaterTotal((diaryState.waterTotalMl + delta).coerceIn(0, 5000))
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NutritionDashboardCard(user = user, diaryState = diaryState)
-                        WaterTrackerCard(
-                            waterTotalMl = diaryState.waterTotalMl,
-                            waterTargetMl = user.waterTargetMl,
-                            onSetWaterTotal = onSetWaterTotal,
-                            onAdjustWater = { delta ->
-                                onSetWaterTotal((diaryState.waterTotalMl + delta).coerceIn(0, 5000))
+            if (diarySettings.showNutritionDashboard || diarySettings.showWaterTracker) {
+                item {
+                    if (isWideLayout && diarySettings.showNutritionDashboard && diarySettings.showWaterTracker) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            NutritionDashboardCard(
+                                user = user,
+                                diaryState = diaryState,
+                                modifier = Modifier.weight(1.3f)
+                            )
+                            WaterTrackerCard(
+                                waterTotalMl = diaryState.waterTotalMl,
+                                waterTargetMl = user.waterTargetMl,
+                                onSetWaterTotal = onSetWaterTotal,
+                                onAdjustWater = { delta ->
+                                    onSetWaterTotal((diaryState.waterTotalMl + delta).coerceIn(0, 5000))
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (diarySettings.showNutritionDashboard) {
+                                NutritionDashboardCard(user = user, diaryState = diaryState)
                             }
-                        )
+                            if (diarySettings.showWaterTracker) {
+                                WaterTrackerCard(
+                                    waterTotalMl = diaryState.waterTotalMl,
+                                    waterTargetMl = user.waterTargetMl,
+                                    onSetWaterTotal = onSetWaterTotal,
+                                    onAdjustWater = { delta ->
+                                        onSetWaterTotal((diaryState.waterTotalMl + delta).coerceIn(0, 5000))
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -295,8 +305,11 @@ fun DiaryScreen(
                 )
             }
 
-            // Карточки приёмов пищи
-            items(diaryState.meals, key = { it.mealType.name }) { mealSection ->
+            // Карточки приёмов пищи (учитывают фильтр видимых приёмов из настроек)
+            val displayedMeals = diaryState.meals.filter {
+                it.mealType in diarySettings.visibleMeals || it.entries.isNotEmpty()
+            }
+            items(displayedMeals, key = { it.mealType.name }) { mealSection ->
                 val isExpanded = expandedMeals[mealSection.mealType] ?: true
                 MealSectionCard(
                     section = mealSection,
@@ -306,6 +319,17 @@ fun DiaryScreen(
                     onEditEntry = { editingEntry = it },
                     onDeleteEntry = onDeleteEntry
                 )
+            }
+
+            if (diarySettings.showQuickWeightTracker) {
+                item {
+                    QuickWeightDiaryCard(
+                        weightKg = user.weightKg,
+                        targetWeightKg = user.targetWeightKg,
+                        onRecordWeight = { showWeightQuickDialog = true },
+                        onOpenMeasurements = onOpenMeasurements
+                    )
+                }
             }
         }
     }
@@ -446,53 +470,16 @@ fun DiaryScreen(
     }
 
     if (showDiarySettingsDialog) {
-        ModalBottomSheet(
-            onDismissRequest = { showDiarySettingsDialog = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Настройки дневника",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Оформление",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Тема оформления",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    AppThemeMode.entries.forEachIndexed { idx, mode ->
-                        SegmentedButton(
-                            selected = themeMode == mode,
-                            onClick = { onSetThemeMode(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(idx, AppThemeMode.entries.size)
-                        ) {
-                            Text(mode.displayName, maxLines = 1, softWrap = false)
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Button(
-                    onClick = { showDiarySettingsDialog = false },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Готово")
-                }
-            }
-        }
+        DiarySettingsSheet(
+            diarySettings = diarySettings,
+            themeMode = themeMode,
+            currentGoal = user.goal,
+            onUpdateDiarySettings = onUpdateDiarySettings,
+            onSetThemeMode = onSetThemeMode,
+            onUpdateGoal = onUpdateGoal,
+            onNavigateToProfile = onNavigateToProfile,
+            onDismiss = { showDiarySettingsDialog = false }
+        )
     }
 }
 
@@ -1047,4 +1034,53 @@ private fun QuickWeightDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
     )
+}
+
+@Composable
+private fun QuickWeightDiaryCard(
+    weightKg: Double,
+    targetWeightKg: Double,
+    onRecordWeight: () -> Unit,
+    onOpenMeasurements: () -> Unit
+) {
+    val colors = LocalNutritionColors.current
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, colors.cardBorder)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MonitorWeight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Трекер веса", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Сейчас: ${"%.1f".format(weightKg)} кг • Цель: ${"%.1f".format(targetWeightKg)} кг",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            FilledTonalButton(
+                onClick = onRecordWeight,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Вес")
+            }
+            OutlinedButton(
+                onClick = onOpenMeasurements,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Замеры")
+            }
+        }
+    }
 }

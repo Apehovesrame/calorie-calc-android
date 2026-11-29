@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.preferences.AppSettings
+import ru.zonin.caloriecalc.data.preferences.DiarySettings
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import ru.zonin.caloriecalc.data.repository.CalorieRepository
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
@@ -243,6 +244,12 @@ class AppViewModel(
     fun setThemeMode(mode: AppThemeMode) {
         viewModelScope.launch {
             repository.setThemeMode(mode)
+        }
+    }
+
+    fun updateDiarySettings(diarySettings: DiarySettings) {
+        viewModelScope.launch {
+            repository.updateDiarySettings(diarySettings)
         }
     }
 

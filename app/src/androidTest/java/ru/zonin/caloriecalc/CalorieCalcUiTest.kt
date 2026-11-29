@@ -179,6 +179,22 @@ class CalorieCalcUiTest {
         }
         composeRule.onNodeWithText("Понятно").performClick()
 
+        composeRule.onNodeWithTag("diary_settings_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("diary_settings_theme_row").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("diary_settings_dashboard_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("diary_settings_trackers_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("diary_settings_meals_row").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("diary_settings_back_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("diary_settings_back_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("diary_settings_goal_row").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("diary_settings_close_btn").performClick()
+
         composeRule.onNodeWithTag("nav_profile").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("profile_list").fetchSemanticsNodes().isNotEmpty()

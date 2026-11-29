@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.DataSourceMode
+import ru.zonin.caloriecalc.domain.model.MealType
 
 private val Context.dataStore by preferencesDataStore(name = "calorie_calc_prefs")
 
@@ -46,6 +47,17 @@ data class NotificationPreferences(
 }
 
 /**
+ * Персональные настройки отображения разделов главного экрана «Дневник».
+ */
+data class DiarySettings(
+    val showNutritionDashboard: Boolean = true,
+    val showWeekStrip: Boolean = true,
+    val showWaterTracker: Boolean = true,
+    val showQuickWeightTracker: Boolean = true,
+    val visibleMeals: Set<MealType> = MealType.entries.toSet()
+)
+
+/**
  * Состояние пользовательских настроек приложения из Jetpack DataStore.
  */
 data class AppSettings(
@@ -55,6 +67,7 @@ data class AppSettings(
     val dataSourceMode: DataSourceMode = DataSourceMode.LOCAL_SQL,
     val springBaseUrl: String = "http://10.0.2.2:8080/",
     val notifications: NotificationPreferences = NotificationPreferences(),
+    val diarySettings: DiarySettings = DiarySettings(),
     val favoriteProductIds: Set<Long> = emptySet(),
     val recentIngredientIds: List<Long> = emptyList()
 )
@@ -89,6 +102,11 @@ class AppPreferences(private val context: Context) {
         val NOTIF_EMAIL = booleanPreferencesKey("notif_email")
         val FAVORITE_PRODUCTS = stringPreferencesKey("favorite_product_ids")
         val RECENT_INGREDIENTS = stringPreferencesKey("recent_ingredient_ids")
+        val DIARY_SHOW_NUTRITION = booleanPreferencesKey("diary_show_nutrition")
+        val DIARY_SHOW_WEEK_STRIP = booleanPreferencesKey("diary_show_week_strip")
+        val DIARY_SHOW_WATER = booleanPreferencesKey("diary_show_water")
+        val DIARY_SHOW_WEIGHT = booleanPreferencesKey("diary_show_weight")
+        val DIARY_VISIBLE_MEALS = stringPreferencesKey("diary_visible_meals")
     }
 
     /** Поток актуальных настроек приложения. */
@@ -119,6 +137,17 @@ class AppPreferences(private val context: Context) {
                 weighInDayOfWeek = (prefs[Keys.NOTIF_WEIGH_IN_DAY] ?: 1).coerceIn(1, 7),
                 weighInTime = prefs[Keys.NOTIF_WEIGH_IN_TIME] ?: "07:30",
                 emailDigestEnabled = prefs[Keys.NOTIF_EMAIL] ?: true
+            ),
+            diarySettings = DiarySettings(
+                showNutritionDashboard = prefs[Keys.DIARY_SHOW_NUTRITION] ?: true,
+                showWeekStrip = prefs[Keys.DIARY_SHOW_WEEK_STRIP] ?: true,
+                showWaterTracker = prefs[Keys.DIARY_SHOW_WATER] ?: true,
+                showQuickWeightTracker = prefs[Keys.DIARY_SHOW_WEIGHT] ?: true,
+                visibleMeals = (prefs[Keys.DIARY_VISIBLE_MEALS] ?: "")
+                    .split(",")
+                    .mapNotNull { token -> runCatching { MealType.valueOf(token.trim()) }.getOrNull() }
+                    .toSet()
+                    .ifEmpty { MealType.entries.toSet() }
             ),
             favoriteProductIds = (prefs[Keys.FAVORITE_PRODUCTS] ?: "")
                 .split(",").mapNotNull { it.trim().toLongOrNull() }.toSet(),
@@ -190,6 +219,17 @@ class AppPreferences(private val context: Context) {
                 .filter { it != productId }
             val next = (listOf(productId) + current).take(20)
             prefs[Keys.RECENT_INGREDIENTS] = next.joinToString(",")
+        }
+    }
+
+    suspend fun updateDiarySettings(diarySettings: DiarySettings) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.DIARY_SHOW_NUTRITION] = diarySettings.showNutritionDashboard
+            prefs[Keys.DIARY_SHOW_WEEK_STRIP] = diarySettings.showWeekStrip
+            prefs[Keys.DIARY_SHOW_WATER] = diarySettings.showWaterTracker
+            prefs[Keys.DIARY_SHOW_WEIGHT] = diarySettings.showQuickWeightTracker
+            val safeMeals = diarySettings.visibleMeals.ifEmpty { setOf(MealType.BREAKFAST) }
+            prefs[Keys.DIARY_VISIBLE_MEALS] = safeMeals.joinToString(",") { it.name }
         }
     }
 }

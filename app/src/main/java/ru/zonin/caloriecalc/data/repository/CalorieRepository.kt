@@ -20,6 +20,7 @@ import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
 import ru.zonin.caloriecalc.data.preferences.AppPreferences
 import ru.zonin.caloriecalc.data.preferences.AppSettings
+import ru.zonin.caloriecalc.data.preferences.DiarySettings
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import ru.zonin.caloriecalc.data.remote.NotificationStatusDto
 import ru.zonin.caloriecalc.data.remote.RetrofitProvider
@@ -319,6 +320,9 @@ class CalorieRepository(
     // --- Настройки ---
 
     suspend fun setThemeMode(mode: AppThemeMode) = preferences.setThemeMode(mode)
+
+    suspend fun updateDiarySettings(diarySettings: DiarySettings) =
+        preferences.updateDiarySettings(diarySettings)
 
     suspend fun setDataSourceConfig(mode: DataSourceMode, baseUrl: String) =
         preferences.setDataSourceConfig(mode, baseUrl)
