@@ -54,7 +54,9 @@ data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val dataSourceMode: DataSourceMode = DataSourceMode.LOCAL_SQL,
     val springBaseUrl: String = "http://10.0.2.2:8080/",
-    val notifications: NotificationPreferences = NotificationPreferences()
+    val notifications: NotificationPreferences = NotificationPreferences(),
+    val favoriteProductIds: Set<Long> = emptySet(),
+    val recentIngredientIds: List<Long> = emptyList()
 )
 
 /**
@@ -85,6 +87,8 @@ class AppPreferences(private val context: Context) {
         val NOTIF_WEIGH_IN_DAY = intPreferencesKey("notif_weigh_in_day")
         val NOTIF_WEIGH_IN_TIME = stringPreferencesKey("notif_weigh_in_time")
         val NOTIF_EMAIL = booleanPreferencesKey("notif_email")
+        val FAVORITE_PRODUCTS = stringPreferencesKey("favorite_product_ids")
+        val RECENT_INGREDIENTS = stringPreferencesKey("recent_ingredient_ids")
     }
 
     /** Поток актуальных настроек приложения. */
@@ -115,7 +119,11 @@ class AppPreferences(private val context: Context) {
                 weighInDayOfWeek = (prefs[Keys.NOTIF_WEIGH_IN_DAY] ?: 1).coerceIn(1, 7),
                 weighInTime = prefs[Keys.NOTIF_WEIGH_IN_TIME] ?: "07:30",
                 emailDigestEnabled = prefs[Keys.NOTIF_EMAIL] ?: true
-            )
+            ),
+            favoriteProductIds = (prefs[Keys.FAVORITE_PRODUCTS] ?: "")
+                .split(",").mapNotNull { it.trim().toLongOrNull() }.toSet(),
+            recentIngredientIds = (prefs[Keys.RECENT_INGREDIENTS] ?: "")
+                .split(",").mapNotNull { it.trim().toLongOrNull() }.distinct()
         )
     }
 
@@ -161,6 +169,27 @@ class AppPreferences(private val context: Context) {
             prefs[Keys.NOTIF_WEIGH_IN_DAY] = notif.weighInDayOfWeek.coerceIn(1, 7)
             prefs[Keys.NOTIF_WEIGH_IN_TIME] = notif.weighInTime
             prefs[Keys.NOTIF_EMAIL] = notif.emailDigestEnabled
+        }
+    }
+
+    suspend fun toggleFavoriteProduct(productId: Long) {
+        context.dataStore.edit { prefs ->
+            val current = (prefs[Keys.FAVORITE_PRODUCTS] ?: "")
+                .split(",").mapNotNull { it.trim().toLongOrNull() }.toMutableSet()
+            if (!current.add(productId)) {
+                current.remove(productId)
+            }
+            prefs[Keys.FAVORITE_PRODUCTS] = current.joinToString(",")
+        }
+    }
+
+    suspend fun recordRecentIngredient(productId: Long) {
+        context.dataStore.edit { prefs ->
+            val current = (prefs[Keys.RECENT_INGREDIENTS] ?: "")
+                .split(",").mapNotNull { it.trim().toLongOrNull() }
+                .filter { it != productId }
+            val next = (listOf(productId) + current).take(20)
+            prefs[Keys.RECENT_INGREDIENTS] = next.joinToString(",")
         }
     }
 }

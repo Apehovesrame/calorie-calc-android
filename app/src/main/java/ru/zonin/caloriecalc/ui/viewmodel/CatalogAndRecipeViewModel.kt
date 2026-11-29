@@ -57,6 +57,9 @@ data class CatalogUiState(
     val selectedProductCategoryId: Long? = null,
     val productCategories: List<CategoryEntity> = emptyList(),
     val products: List<ProductWithCategory> = emptyList(),
+    val allProducts: List<ProductWithCategory> = emptyList(),
+    val favoriteProductIds: Set<Long> = emptySet(),
+    val recentProductIds: List<Long> = emptyList(),
     val recipeQuery: String = "",
     val selectedRecipeCategoryId: Long? = null,
     val onlyFavorites: Boolean = false,
@@ -120,6 +123,7 @@ class CatalogAndRecipeViewModel(private val repository: CalorieRepository) : Vie
 
     private val productCategoriesFlow = repository.observeCategories(CategoryType.PRODUCT)
     private val recipeCategoriesFlow = repository.observeCategories(CategoryType.RECIPE)
+    private val allProductsFlow = repository.observeProducts("", null)
 
     val uiState: StateFlow<CatalogUiState> = combine(
         productQuery,
@@ -134,14 +138,21 @@ class CatalogAndRecipeViewModel(private val repository: CalorieRepository) : Vie
         recipesFlow,
         inspectedRecipeFlow,
         builderState,
-        statusMessage
+        statusMessage,
+        allProductsFlow,
+        repository.settingsFlow
     ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val appSettings = values[14] as ru.zonin.caloriecalc.data.preferences.AppSettings
         @Suppress("UNCHECKED_CAST")
         CatalogUiState(
             productQuery = values[0] as String,
             selectedProductCategoryId = values[1] as Long?,
             productCategories = values[2] as List<CategoryEntity>,
             products = values[3] as List<ProductWithCategory>,
+            allProducts = values[13] as List<ProductWithCategory>,
+            favoriteProductIds = appSettings.favoriteProductIds,
+            recentProductIds = appSettings.recentIngredientIds,
             recipeQuery = values[4] as String,
             selectedRecipeCategoryId = values[5] as Long?,
             onlyFavorites = values[6] as Boolean,
@@ -178,6 +189,12 @@ class CatalogAndRecipeViewModel(private val repository: CalorieRepository) : Vie
     fun toggleFavorite(recipeId: Long, currentFavorite: Boolean) {
         viewModelScope.launch {
             repository.toggleRecipeFavorite(recipeId, currentFavorite)
+        }
+    }
+
+    fun toggleFavoriteProduct(productId: Long) {
+        viewModelScope.launch {
+            repository.toggleFavoriteProduct(productId)
         }
     }
 
@@ -259,6 +276,9 @@ class CatalogAndRecipeViewModel(private val repository: CalorieRepository) : Vie
             nutrition = computeBuilderNutrition(updated, current.servingsCount),
             errorMessage = null
         )
+        viewModelScope.launch {
+            repository.recordRecentProduct(product.id)
+        }
     }
 
     fun removeBuilderIngredient(productId: Long) {

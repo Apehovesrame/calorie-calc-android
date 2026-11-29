@@ -302,6 +302,7 @@ fun CalorieCalcApp(
                                     onOpenRecipeDetails = { catalogViewModel.openRecipeDetails(it) },
                                     onCloseRecipeDetails = { catalogViewModel.closeRecipeDetails() },
                                     onToggleFavorite = { id, fav -> catalogViewModel.toggleFavorite(id, fav) },
+                                    onToggleFavoriteProduct = { prodId -> catalogViewModel.toggleFavoriteProduct(prodId) },
                                     onDeleteRecipe = { catalogViewModel.deleteRecipe(it) },
                                     onOpenNewRecipeBuilder = { catalogViewModel.openNewRecipeBuilder() },
                                     onOpenEditRecipeBuilder = { catalogViewModel.openEditRecipeBuilder(it) },

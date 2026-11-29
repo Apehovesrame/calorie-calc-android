@@ -328,6 +328,12 @@ class CalorieRepository(
         springSync.pushNotifications(notifications)
     }
 
+    suspend fun toggleFavoriteProduct(productId: Long) =
+        preferences.toggleFavoriteProduct(productId)
+
+    suspend fun recordRecentProduct(productId: Long) =
+        preferences.recordRecentIngredient(productId)
+
     /** Проверяет доступность Spring Boot REST API по заданному URL. */
     suspend fun testSpringBackendConnection(baseUrl: String): Result<String> {
         return runCatching {
@@ -532,6 +538,7 @@ class CalorieRepository(
                 carbs = calc.carbs
             )
         )
+        preferences.recordRecentIngredient(product.id)
         springSync.pushDiaryProductEntry(dateIso, timeHhMm, mealType, product.name, calc.weightGrams)
     }
 

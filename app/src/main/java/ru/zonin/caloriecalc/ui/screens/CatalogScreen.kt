@@ -98,6 +98,7 @@ fun CatalogScreen(
     onOpenRecipeDetails: (Long) -> Unit,
     onCloseRecipeDetails: () -> Unit,
     onToggleFavorite: (Long, Boolean) -> Unit,
+    onToggleFavoriteProduct: (Long) -> Unit = {},
     onDeleteRecipe: (Long) -> Unit,
     onOpenNewRecipeBuilder: () -> Unit,
     onOpenEditRecipeBuilder: (RecipeFullDetails) -> Unit,
@@ -223,8 +224,18 @@ fun CatalogScreen(
                                         MacroPill("У", "${p.carbsPer100g}", colors.carbs)
                                     }
                                 }
-                                IconButton(onClick = { quickAddProduct = p }) {
-                                    Icon(Icons.Rounded.Add, contentDescription = "Добавить в дневник", tint = MaterialTheme.colorScheme.primary)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val isFavProd = p.id in catalogState.favoriteProductIds
+                                    IconButton(onClick = { onToggleFavoriteProduct(p.id) }) {
+                                        Icon(
+                                            imageVector = if (isFavProd) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                            contentDescription = "В избранное",
+                                            tint = if (isFavProd) colors.carbs else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { quickAddProduct = p }) {
+                                        Icon(Icons.Rounded.Add, contentDescription = "Добавить в дневник", tint = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             }
                         }
@@ -352,10 +363,14 @@ fun CatalogScreen(
     }
 
     if (catalogState.builderState.isOpen) {
+        val builderPool = catalogState.allProducts.ifEmpty { catalogState.products }
         RecipeBuilderDialog(
             state = catalogState.builderState,
             recipeCategories = catalogState.recipeCategories,
-            allProducts = catalogState.products,
+            allProducts = builderPool,
+            favoriteProductIds = catalogState.favoriteProductIds,
+            recentProductIds = catalogState.recentProductIds,
+            onToggleFavoriteProduct = onToggleFavoriteProduct,
             onUpdateMeta = onUpdateBuilderMeta,
             onAddOrUpdateIngredient = onAddOrUpdateBuilderIngredient,
             onRemoveIngredient = onRemoveBuilderIngredient,
@@ -564,6 +579,9 @@ fun RecipeBuilderDialog(
     state: RecipeBuilderState,
     recipeCategories: List<ru.zonin.caloriecalc.data.local.entity.CategoryEntity>,
     allProducts: List<ProductWithCategory>,
+    favoriteProductIds: Set<Long> = emptySet(),
+    recentProductIds: List<Long> = emptyList(),
+    onToggleFavoriteProduct: (Long) -> Unit = {},
     onUpdateMeta: (String?, String?, Long?, Int?, Int?) -> Unit,
     onAddOrUpdateIngredient: (ProductEntity, Double) -> Unit,
     onRemoveIngredient: (Long) -> Unit,
@@ -573,6 +591,8 @@ fun RecipeBuilderDialog(
     val colors = LocalNutritionColors.current
     var showIngredientPicker by remember { mutableStateOf(false) }
     var ingredientSearch by rememberSaveable { mutableStateOf("") }
+    var ingPickerTab by remember { mutableIntStateOf(if (recentProductIds.isNotEmpty()) 0 else 2) }
+    var kbjuPreviewMode by rememberSaveable { mutableIntStateOf(0) }
     var pickedProductForWeight by remember { mutableStateOf<ProductEntity?>(null) }
     var ingredientWeightText by rememberSaveable { mutableStateOf("100") }
     var weightError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -652,9 +672,14 @@ fun RecipeBuilderDialog(
                 }
 
                 state.ingredients.forEach { item ->
-                    Surface(
+                    Card(
+                        onClick = {
+                            pickedProductForWeight = item.product
+                            ingredientWeightText = item.weightGrams.roundToInt().toString()
+                            weightError = null
+                        },
                         shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -677,31 +702,40 @@ fun RecipeBuilderDialog(
                     }
                 }
 
-                // Авторасчёт КБЖУ блюда
+                // Авторасчёт КБЖУ блюда (переключатель Всего / 100 г)
+                val shownNutrition = if (kbjuPreviewMode == 0) state.nutrition.total else state.nutrition.per100g
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Авторасчёт КБЖУ:",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "Всего (${state.nutrition.total.weightGrams.roundToInt()} г): ${state.nutrition.total.calories.roundToInt()} ккал",
+                            "Вес готового блюда: ${state.nutrition.total.weightGrams.roundToInt()} г",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            SegmentedButton(
+                                selected = kbjuPreviewMode == 0,
+                                onClick = { kbjuPreviewMode = 0 },
+                                shape = SegmentedButtonDefaults.itemShape(0, 2)
+                            ) { Text("Всего") }
+                            SegmentedButton(
+                                selected = kbjuPreviewMode == 1,
+                                onClick = { kbjuPreviewMode = 1 },
+                                shape = SegmentedButtonDefaults.itemShape(1, 2)
+                            ) { Text("100 г") }
+                        }
                         Text(
-                            "На 1 порцию: ${state.nutrition.perServing.calories.roundToInt()} ккал | На 100 г: ${state.nutrition.per100g.calories.roundToInt()} ккал",
-                            style = MaterialTheme.typography.labelMedium
+                            "${shownNutrition.calories.roundToInt()} ккал",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            MacroPill("Б", "${state.nutrition.total.protein}", colors.protein)
-                            MacroPill("Ж", "${state.nutrition.total.fat}", colors.fat)
-                            MacroPill("У", "${state.nutrition.total.carbs}", colors.carbs)
+                            MacroPill("Б", "${shownNutrition.protein}", colors.protein)
+                            MacroPill("Ж", "${shownNutrition.fat}", colors.fat)
+                            MacroPill("У", "${shownNutrition.carbs}", colors.carbs)
                         }
                     }
                 }
@@ -725,44 +759,117 @@ fun RecipeBuilderDialog(
     )
 
     if (showIngredientPicker) {
-        val matches = remember(allProducts, ingredientSearch) {
-            allProducts.filter {
-                ingredientSearch.isBlank() || it.product.name.contains(ingredientSearch, ignoreCase = true)
+        val recentPool = remember(allProducts, recentProductIds) {
+            recentProductIds.mapNotNull { id -> allProducts.firstOrNull { it.product.id == id } }
+        }
+        val favPool = remember(allProducts, favoriteProductIds) {
+            allProducts.filter { it.product.id in favoriteProductIds }
+        }
+        val matches = remember(allProducts, recentPool, favPool, ingPickerTab, ingredientSearch) {
+            if (ingredientSearch.isNotBlank()) {
+                val base = if (ingPickerTab == 1) favPool else allProducts
+                val filtered = base.filter { it.product.name.contains(ingredientSearch, ignoreCase = true) }
+                if (ingPickerTab == 1 && filtered.isEmpty()) {
+                    allProducts.filter { it.product.name.contains(ingredientSearch, ignoreCase = true) }
+                } else {
+                    filtered
+                }
+            } else {
+                when (ingPickerTab) {
+                    0 -> recentPool
+                    1 -> favPool
+                    else -> allProducts
+                }
             }
         }
         AlertDialog(
             onDismissRequest = { showIngredientPicker = false },
-            title = { Text("Выберите ингредиент") },
+            title = { Text("Добавить в рецепт") },
             text = {
-                Column(modifier = Modifier.heightIn(max = 360.dp)) {
+                Column(modifier = Modifier.heightIn(max = 420.dp)) {
                     OutlinedTextField(
                         value = ingredientSearch,
                         onValueChange = { ingredientSearch = it },
-                        placeholder = { Text("Поиск продукта...") },
+                        placeholder = { Text("Поиск ингредиентов...") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("builder_ingredient_search")
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(matches, key = { it.product.id }) { item ->
-                            Card(
-                                onClick = {
-                                    pickedProductForWeight = item.product
-                                    ingredientWeightText = item.product.defaultServingG.toString()
-                                    showIngredientPicker = false
-                                },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = ingPickerTab == 0,
+                                onClick = { ingPickerTab = 0 },
+                                label = { Text("Недавнее") }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = ingPickerTab == 1,
+                                onClick = { ingPickerTab = 1 },
+                                label = { Text("Избранное (${favPool.size})") }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = ingPickerTab == 2,
+                                onClick = { ingPickerTab = 2 },
+                                label = { Text("Справочник") }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (matches.isEmpty()) {
+                        Text(
+                            text = when (ingPickerTab) {
+                                0 -> "Недавних продуктов пока нет — выберите «Справочник» или введите название в поиск."
+                                1 -> "Нет избранных продуктов. Отметьте сердечком нужные продукты."
+                                else -> "Ничего не найдено."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(matches, key = { it.product.id }) { item ->
+                                val isFav = item.product.id in favoriteProductIds
+                                Card(
+                                    onClick = {
+                                        pickedProductForWeight = item.product
+                                        ingredientWeightText = item.product.defaultServingG.toString()
+                                        weightError = null
+                                        showIngredientPicker = false
+                                    },
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                                 ) {
-                                    Text(item.product.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                    Text("${item.product.caloriesPer100g.roundToInt()} ккал", style = MaterialTheme.typography.labelMedium)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(item.product.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                            Text(
+                                                "${item.product.caloriesPer100g.roundToInt()} ккал / 100 г • Б ${item.product.proteinPer100g} Ж ${item.product.fatPer100g} У ${item.product.carbsPer100g}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        IconButton(onClick = { onToggleFavoriteProduct(item.product.id) }) {
+                                            Icon(
+                                                imageVector = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                                contentDescription = "В избранное",
+                                                tint = if (isFav) colors.carbs else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Icon(Icons.Rounded.Add, contentDescription = "Добавить", tint = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             }
                         }
