@@ -243,6 +243,7 @@ fun CalorieCalcApp(
                                     productCategories = catalogState.productCategories,
                                     recipes = catalogState.recipes,
                                     recipeCategories = catalogState.recipeCategories,
+                                    favoriteProductIds = catalogState.favoriteProductIds,
                                     isWideLayout = isWideLayout,
                                     themeMode = session.settings.themeMode,
                                     diarySettings = session.settings.diarySettings,
@@ -256,6 +257,8 @@ fun CalorieCalcApp(
                                     onLookupBarcode = { barcode -> repository.lookupProductByBarcode(barcode) },
                                     onSearchExternalFood = { q -> repository.searchOpenFoodFacts(q) },
                                     onImportExternalFood = { ext -> repository.importExternalProduct(ext) },
+                                    onToggleFavoriteProduct = { prodId -> catalogViewModel.toggleFavoriteProduct(prodId) },
+                                    onToggleFavoriteRecipe = { id, fav -> catalogViewModel.toggleFavorite(id, fav) },
                                     onUpdateGoal = { goal ->
                                         appViewModel.updateProfileParameters(
                                             userId = currentUser.id,

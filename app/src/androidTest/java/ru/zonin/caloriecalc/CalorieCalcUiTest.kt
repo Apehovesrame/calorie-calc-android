@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
@@ -103,8 +104,27 @@ class CalorieCalcUiTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("add_food_tab_quick").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("add_food_tab_quick").performClick()
+        // Нажимаем на продукт -> открывается подробная карточка еды с граммовкой и блоком «Детально»
+        composeRule.onNodeWithTag("add_food_search_input").performTextInput("Бана")
+        composeRule.onNodeWithTag("add_food_search_input").performImeAction()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Банан").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("add_food_list").performScrollToNode(hasText("Банан"))
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Банан").onFirst().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("portion_grams_input").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Детально").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("portion_confirm_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("food_detail_back_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("add_food_tab_quick").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("add_food_tab_quick").performScrollTo().performClick()
         composeRule.onNodeWithTag("quick_cal_input").performScrollTo().performTextInput("450")
+        composeRule.onNodeWithTag("quick_cal_input").performImeAction()
         composeRule.onNodeWithTag("add_food_quick_submit").performScrollTo().performClick()
 
         // Открываем заполненную карточку Ужина -> нажимаем «⋮» -> Копировать -> подтверждаем на календаре
@@ -171,9 +191,13 @@ class CalorieCalcUiTest {
         composeRule.onNodeWithTag("barcode_manual_input").performTextInput("4607025390011")
         composeRule.onNodeWithTag("barcode_lookup_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Овсяные хлопья Геркулес").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("portion_grams_input").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("Овсяные хлопья Геркулес").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Отмена").performClick()
+        composeRule.onNodeWithTag("food_detail_back_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("catalog_product_search").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("catalog_product_search").performTextInput("Борщ")
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Борщ с говядиной").fetchSemanticsNodes().isNotEmpty()

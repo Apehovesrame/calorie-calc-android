@@ -1,6 +1,8 @@
 package ru.zonin.caloriecalc.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,31 +21,38 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,8 +65,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -88,6 +101,9 @@ fun AddFoodToMealSheet(
     recipes: List<RecipeWithCategory>,
     recipeCategories: List<CategoryEntity>,
     recentHistory: List<DiaryEntryEntity> = emptyList(),
+    favoriteProductIds: Set<Long> = emptySet(),
+    onToggleFavoriteProduct: ((Long) -> Unit)? = null,
+    onToggleFavoriteRecipe: ((Long, Boolean) -> Unit)? = null,
     onAddProduct: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipe: (MealType, RecipeEntity, Double) -> Unit,
     onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double) -> Unit = { _, _, _, _, _, _, _ -> },
@@ -98,11 +114,14 @@ fun AddFoodToMealSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedProductCatId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedRecipeCatId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedMeal by rememberSaveable { mutableStateOf(targetMeal) }
+    var mealMenuExpanded by remember { mutableStateOf(false) }
     var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
 
     var externalResults by remember { mutableStateOf<List<OpenFoodFactsProduct>>(emptyList()) }
@@ -154,6 +173,13 @@ fun AddFoodToMealSheet(
         }
     }
 
+    val favoriteProducts = remember(products, favoriteProductIds, searchQuery) {
+        products.filter { item ->
+            item.product.id in favoriteProductIds &&
+                (searchQuery.isBlank() || item.product.name.contains(searchQuery, ignoreCase = true))
+        }
+    }
+
     val filteredHistory = remember(recentHistory, searchQuery) {
         recentHistory.filter { entry ->
             searchQuery.isBlank() || entry.itemName.contains(searchQuery, ignoreCase = true)
@@ -167,30 +193,52 @@ fun AddFoodToMealSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp)
         ) {
-            Text(
-                text = "Добавить в «${selectedMeal.displayName}»",
-                style = MaterialTheme.typography.titleLarge
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(MealType.entries) { meal ->
-                    FilterChip(
-                        selected = meal == selectedMeal,
-                        onClick = { selectedMeal = meal },
-                        label = { Text(meal.displayName) }
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Добавить еду",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Box {
+                    OutlinedButton(
+                        onClick = { mealMenuExpanded = true },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(selectedMeal.displayName)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                    DropdownMenu(
+                        expanded = mealMenuExpanded,
+                        onDismissRequest = { mealMenuExpanded = false }
+                    ) {
+                        MealType.entries.forEach { meal ->
+                            DropdownMenuItem(
+                                text = { Text(meal.displayName) },
+                                onClick = {
+                                    selectedMeal = meal
+                                    mealMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            FlowRow(
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
             ) {
                 FilterChip(
                     selected = selectedTab == 0,
@@ -210,7 +258,7 @@ fun AddFoodToMealSheet(
                     leadingIcon = {
                         Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
-                    label = { Text("Избранное (${favoriteRecipes.size})") },
+                    label = { Text("Избранное (${favoriteProducts.size + favoriteRecipes.size})") },
                     modifier = Modifier.testTag("add_food_tab_favorites")
                 )
                 FilterChip(
@@ -259,6 +307,13 @@ fun AddFoodToMealSheet(
                         }
                     } else null,
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        }
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("add_food_search_input"),
@@ -266,69 +321,48 @@ fun AddFoodToMealSheet(
                 )
             }
 
-            if (selectedTab == 0 || selectedTab == 1) {
-                Spacer(modifier = Modifier.height(8.dp))
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(vertical = 2.dp)
-                ) {
-                    if (selectedTab == 0) {
-                        item {
-                            FilterChip(
-                                selected = selectedProductCatId == null,
-                                onClick = { selectedProductCatId = null },
-                                label = { Text("Все") }
-                            )
-                        }
-                        items(productCategories) { cat ->
-                            FilterChip(
-                                selected = selectedProductCatId == cat.id,
-                                onClick = { selectedProductCatId = if (selectedProductCatId == cat.id) null else cat.id },
-                                label = { Text(cat.name) }
-                            )
-                        }
-                    } else {
-                        item {
-                            FilterChip(
-                                selected = selectedRecipeCatId == null,
-                                onClick = { selectedRecipeCatId = null },
-                                label = { Text("Все") }
-                            )
-                        }
-                        items(recipeCategories) { cat ->
-                            FilterChip(
-                                selected = selectedRecipeCatId == cat.id,
-                                onClick = { selectedRecipeCatId = if (selectedRecipeCatId == cat.id) null else cat.id },
-                                label = { Text(cat.name) }
-                            )
-                        }
-                    }
-                }
-            }
-
             Spacer(modifier = Modifier.height(8.dp))
             val colors = LocalNutritionColors.current
 
             if (selectedTab == 4) {
-                QuickCaloriesInputBlock(
-                    selectedMeal = selectedMeal,
-                    onAddQuick = { title, cal, p, f, c, fib ->
-                        onAddQuickCalories(selectedMeal, title, cal, p, f, c, fib)
-                        onDismiss()
-                    }
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                ) {
+                    QuickCaloriesInputBlock(
+                        selectedMeal = selectedMeal,
+                        onAddQuick = { title, cal, p, f, c, fib ->
+                            onAddQuickCalories(selectedMeal, title, cal, p, f, c, fib)
+                            onDismiss()
+                        }
+                    )
+                }
             } else LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 200.dp, max = 380.dp),
+                    .weight(1f, fill = false)
+                    .heightIn(max = 380.dp)
+                    .testTag("add_food_list"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 when (selectedTab) {
                     0 -> {
+                        if (searchQuery.isBlank() || selectedProductCatId != null) {
+                            item(key = "product_cats") {
+                                PickerCategoryChipRow(
+                                    categories = productCategories,
+                                    selectedId = selectedProductCatId,
+                                    onSelect = { selectedProductCatId = it }
+                                )
+                            }
+                        }
                         items(filteredProducts, key = { "p_${it.product.id}" }) { item ->
                             val p = item.product
                             Card(
                                 onClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
                                     pendingDefaultGrams = null
                                     pendingProduct = p
                                 },
@@ -414,20 +448,71 @@ fun AddFoodToMealSheet(
                         }
                     }
 
-                    1, 2 -> {
-                        val listToShow = if (selectedTab == 1) filteredRecipes else favoriteRecipes
-                        if (listToShow.isEmpty()) {
-                            item {
-                                PickerEmptyMessage(
-                                    if (selectedTab == 2) {
-                                        "Нет избранных блюд. Отметьте понравившиеся рецепты сердечком в разделе «Рецепты»."
-                                    } else {
-                                        "Рецепты не найдены"
+                    1 -> {
+                        if (searchQuery.isBlank() || selectedRecipeCatId != null) {
+                            item(key = "recipe_cats") {
+                                PickerCategoryChipRow(
+                                    categories = recipeCategories,
+                                    selectedId = selectedRecipeCatId,
+                                    onSelect = { selectedRecipeCatId = it }
+                                )
+                            }
+                        }
+                        if (filteredRecipes.isEmpty()) {
+                            item { PickerEmptyMessage("Рецепты не найдены") }
+                        } else {
+                            items(filteredRecipes, key = { "r_${it.recipe.id}" }) { item ->
+                                PickerRecipeCard(
+                                    item = item,
+                                    onSelect = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                        pendingDefaultGrams = null
+                                        pendingRecipe = item.recipe
                                     }
                                 )
                             }
+                        }
+                    }
+
+                    2 -> {
+                        if (favoriteProducts.isEmpty() && favoriteRecipes.isEmpty()) {
+                            item {
+                                PickerEmptyMessage(
+                                    "Нет избранных продуктов и блюд. Нажмите на сердечко в карточке продукта или рецепта, чтобы добавить в избранное."
+                                )
+                            }
                         } else {
-                            items(listToShow, key = { "r_${it.recipe.id}" }) { item ->
+                            items(favoriteProducts, key = { "fav_p_${it.product.id}" }) { item ->
+                                val p = item.product
+                                Card(
+                                    onClick = {
+                                        pendingDefaultGrams = null
+                                        pendingProduct = p
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(p.name, style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                "${item.categoryName} • ${p.caloriesPer100g.roundToInt()} ккал / 100 г",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Icon(Icons.Rounded.Add, contentDescription = "Выбрать", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                            items(favoriteRecipes, key = { "fav_r_${it.recipe.id}" }) { item ->
                                 PickerRecipeCard(
                                     item = item,
                                     onSelect = {
@@ -520,16 +605,25 @@ fun AddFoodToMealSheet(
     }
 
     pendingProduct?.let { product ->
-        EnterPortionDialog(
+        val prodCategoryName = products.firstOrNull { it.product.id == product.id }?.categoryName ?: "Продукт"
+        FoodDetailAddSheet(
+            headerLabel = "Продукт",
             title = product.name,
+            subtitle = prodCategoryName,
+            initialMeal = selectedMeal,
             defaultGrams = pendingDefaultGrams ?: product.defaultServingG.toDouble(),
             caloriesPer100g = product.caloriesPer100g,
             proteinPer100g = product.proteinPer100g,
             fatPer100g = product.fatPer100g,
             carbsPer100g = product.carbsPer100g,
+            fiberPer100g = product.fiberPer100g,
             servingWeightHintG = null,
-            onConfirm = { grams ->
-                onAddProduct(selectedMeal, product, grams)
+            barcode = product.barcode,
+            isVerified = product.isVerified,
+            isFavorite = product.id in favoriteProductIds,
+            onToggleFavorite = onToggleFavoriteProduct?.let { cb -> { cb(product.id) } },
+            onConfirm = { targetMealChoice, grams ->
+                onAddProduct(targetMealChoice, product, grams)
                 pendingProduct = null
                 pendingDefaultGrams = null
                 onDismiss()
@@ -545,16 +639,25 @@ fun AddFoodToMealSheet(
         val safeWeight = recipe.totalWeightG.coerceAtLeast(1.0)
         val scale100 = 100.0 / safeWeight
         val oneServingG = safeWeight / recipe.servingsCount.coerceAtLeast(1)
-        EnterPortionDialog(
+        val recCategoryName = recipes.firstOrNull { it.recipe.id == recipe.id }?.categoryName ?: "Блюдо"
+        FoodDetailAddSheet(
+            headerLabel = "Блюдо / Рецепт",
             title = recipe.name,
+            subtitle = "$recCategoryName • блюдо ${safeWeight.roundToInt()} г",
+            initialMeal = selectedMeal,
             defaultGrams = pendingDefaultGrams ?: oneServingG,
             caloriesPer100g = recipe.totalCalories * scale100,
             proteinPer100g = recipe.totalProtein * scale100,
             fatPer100g = recipe.totalFat * scale100,
             carbsPer100g = recipe.totalCarbs * scale100,
+            fiberPer100g = recipe.totalFiber * scale100,
             servingWeightHintG = if (recipe.servingsCount > 1) oneServingG else null,
-            onConfirm = { grams ->
-                onAddRecipe(selectedMeal, recipe, grams)
+            barcode = null,
+            isVerified = recipe.isSystem,
+            isFavorite = recipe.isFavorite,
+            onToggleFavorite = onToggleFavoriteRecipe?.let { cb -> { cb(recipe.id, !recipe.isFavorite) } },
+            onConfirm = { targetMealChoice, grams ->
+                onAddRecipe(targetMealChoice, recipe, grams)
                 pendingRecipe = null
                 pendingDefaultGrams = null
                 onDismiss()
@@ -595,6 +698,33 @@ private fun PickerRecipeCard(
                 )
             }
             Icon(Icons.Rounded.Add, contentDescription = "Выбрать", tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun PickerCategoryChipRow(
+    categories: List<CategoryEntity>,
+    selectedId: Long?,
+    onSelect: (Long?) -> Unit
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(vertical = 2.dp)
+    ) {
+        item {
+            FilterChip(
+                selected = selectedId == null,
+                onClick = { onSelect(null) },
+                label = { Text("Все") }
+            )
+        }
+        items(categories) { cat ->
+            FilterChip(
+                selected = selectedId == cat.id,
+                onClick = { onSelect(if (selectedId == cat.id) null else cat.id) },
+                label = { Text(cat.name) }
+            )
         }
     }
 }
@@ -700,101 +830,326 @@ fun ExternalOpenFoodFactsCard(
 }
 
 /**
- * Диалог указания массы порции (в граммах) с мгновенным предпросмотром КБЖУ.
+ * Подробная карточка продукта/блюда с живым пересчётом КБЖУ от выбранной граммовки,
+ * выбором приёма пищи, избранным и детализацией нутриентов.
  */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun EnterPortionDialog(
+fun FoodDetailAddSheet(
+    headerLabel: String = "Продукт",
     title: String,
+    subtitle: String = "",
+    initialMeal: MealType,
     defaultGrams: Double,
     caloriesPer100g: Double,
     proteinPer100g: Double,
     fatPer100g: Double,
     carbsPer100g: Double,
-    servingWeightHintG: Double?,
-    onConfirm: (Double) -> Unit,
+    fiberPer100g: Double = 0.0,
+    servingWeightHintG: Double? = null,
+    barcode: String? = null,
+    isVerified: Boolean = true,
+    isFavorite: Boolean? = null,
+    onToggleFavorite: (() -> Unit)? = null,
+    onConfirm: (MealType, Double) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var gramsText by rememberSaveable { mutableStateOf(defaultGrams.roundToInt().toString()) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var chosenMeal by rememberSaveable { mutableStateOf(initialMeal) }
+    var mealMenuExpanded by remember { mutableStateOf(false) }
+    var gramsText by rememberSaveable { mutableStateOf(defaultGrams.roundToInt().coerceAtLeast(1).toString()) }
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
-    val parsedGrams = gramsText.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-    val preview = NutritionCalculator.calculateFoodPortion(
-        caloriesPer100g, proteinPer100g, fatPer100g, carbsPer100g, 0.0, parsedGrams
-    )
 
-    AlertDialog(
+    val parsedGrams = (gramsText.trim().replace(',', '.').toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+    val preview = NutritionCalculator.calculateFoodPortion(
+        caloriesPer100g, proteinPer100g, fatPer100g, carbsPer100g, fiberPer100g, parsedGrams
+    )
+    val colors = LocalNutritionColors.current
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = gramsText,
-                    onValueChange = {
-                        gramsText = it
-                        errorText = null
-                    },
-                    label = { Text("Масса (г)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("portion_grams_input")
-                )
-                if (servingWeightHintG != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = false,
-                            onClick = { gramsText = servingWeightHintG.roundToInt().toString() },
-                            label = { Text("1 порция (${servingWeightHintG.roundToInt()} г)") }
-                        )
-                        FilterChip(
-                            selected = false,
-                            onClick = { gramsText = (servingWeightHintG * 2).roundToInt().toString() },
-                            label = { Text("2 порции") }
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(onClick = onDismiss, modifier = Modifier.testTag("food_detail_back_btn")) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                }
+                Text(headerLabel, style = MaterialTheme.typography.titleLarge)
+                if (onToggleFavorite != null && isFavorite != null) {
+                    IconButton(onClick = onToggleFavorite, modifier = Modifier.testTag("food_detail_fav_btn")) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = "В избранное",
+                            tint = if (isFavorite) colors.carbs else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(50, 100, 150, 250).forEach { g ->
-                            FilterChip(
-                                selected = gramsText == g.toString(),
-                                onClick = { gramsText = g.toString() },
-                                label = { Text("$g г") }
-                            )
+                    Spacer(modifier = Modifier.size(48.dp))
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Калорийность",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "${preview.calories.roundToInt()} Ккал",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Белки", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${preview.protein} г", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Жиры", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${preview.fat} г", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Углеводы", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${preview.carbs} г", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Добавить в", style = MaterialTheme.typography.titleMedium)
+                        Box {
+                            OutlinedButton(
+                                onClick = { mealMenuExpanded = true },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(chosenMeal.displayName)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            DropdownMenu(
+                                expanded = mealMenuExpanded,
+                                onDismissRequest = { mealMenuExpanded = false }
+                            ) {
+                                MealType.entries.forEach { meal ->
+                                    DropdownMenuItem(
+                                        text = { Text(meal.displayName) },
+                                        onClick = {
+                                            chosenMeal = meal
+                                            mealMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
-                }
 
-                Text(
-                    text = "Итого: ${preview.calories.roundToInt()} ккал • Б ${preview.protein} г • Ж ${preview.fat} г • У ${preview.carbs} г",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                if (errorText != null) {
-                    Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val check = InputValidators.validateGrams(gramsText)
-                    if (!check.isValid) {
-                        errorText = check.errorMessage
-                    } else {
-                        onConfirm(gramsText.trim().replace(',', '.').toDouble())
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Размер порции",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = gramsText,
+                                onValueChange = {
+                                    gramsText = it
+                                    errorText = null
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("portion_grams_input"),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.height(54.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 20.dp)
+                                ) {
+                                    Text("г", style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                        }
                     }
-                },
-                modifier = Modifier.testTag("portion_confirm_button")
-            ) {
-                Text("Добавить")
+
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (servingWeightHintG != null) {
+                            FilterChip(
+                                selected = false,
+                                onClick = { gramsText = servingWeightHintG.roundToInt().toString() },
+                                label = { Text("1 порция (${servingWeightHintG.roundToInt()} г)") }
+                            )
+                            FilterChip(
+                                selected = false,
+                                onClick = { gramsText = (servingWeightHintG * 2).roundToInt().toString() },
+                                label = { Text("2 порции") }
+                            )
+                        } else {
+                            listOf(50, 100, defaultGrams.roundToInt().coerceIn(10, 1000), 200)
+                                .distinct()
+                                .sorted()
+                                .forEach { g ->
+                                    FilterChip(
+                                        selected = gramsText == g.toString(),
+                                        onClick = { gramsText = g.toString() },
+                                        label = { Text("$g г") }
+                                    )
+                                }
+                        }
+                    }
+
+                    if (errorText != null) {
+                        Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    }
+
+                    Button(
+                        onClick = {
+                            val check = InputValidators.validateGrams(gramsText)
+                            if (!check.isValid) {
+                                errorText = check.errorMessage
+                            } else {
+                                onConfirm(chosenMeal, gramsText.trim().replace(',', '.').toDouble())
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("portion_confirm_button"),
+                        shape = RoundedCornerShape(24.dp)
+                    ) {
+                        Text("Добавить", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
+
+            Text("Детально", style = MaterialTheme.typography.titleLarge)
+
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.CheckCircleOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = if (isVerified) "Мы проверили этот продукт" else "Open Food Facts",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+                if (!barcode.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = "Штрихкод: $barcode",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FoodDetailNutrientRow("Калорийность", "${preview.calories.roundToInt()} ккал", "${caloriesPer100g.roundToInt()} ккал / 100 г")
+                    HorizontalDivider()
+                    FoodDetailNutrientRow("Белки", "${preview.protein} г", "${proteinPer100g} г / 100 г")
+                    HorizontalDivider()
+                    FoodDetailNutrientRow("Жиры", "${preview.fat} г", "${fatPer100g} г / 100 г")
+                    HorizontalDivider()
+                    FoodDetailNutrientRow("Углеводы", "${preview.carbs} г", "${carbsPer100g} г / 100 г")
+                    HorizontalDivider()
+                    FoodDetailNutrientRow("Клетчатка", "${preview.fiber} г", "${fiberPer100g} г / 100 г")
+                }
+            }
         }
-    )
+    }
+}
+
+@Composable
+private fun FoodDetailNutrientRow(
+    label: String,
+    currentValue: String,
+    per100Value: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(per100Value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(currentValue, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
 }
 
 @Composable
@@ -809,6 +1164,8 @@ private fun QuickCaloriesInputBlock(
     var carbText by rememberSaveable { mutableStateOf("") }
     var fiberText by rememberSaveable { mutableStateOf("") }
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -833,7 +1190,16 @@ private fun QuickCaloriesInputBlock(
                 value = calText,
                 onValueChange = { calText = it; errorText = null },
                 label = { Text("Калории *") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    }
+                ),
                 singleLine = true,
                 modifier = Modifier
                     .weight(1f)

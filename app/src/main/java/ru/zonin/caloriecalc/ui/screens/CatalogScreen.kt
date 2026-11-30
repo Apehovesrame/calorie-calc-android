@@ -285,7 +285,10 @@ fun CatalogScreen(
                                             tint = if (isFavProd) colors.carbs else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    IconButton(onClick = { quickAddProduct = p }) {
+                                    IconButton(
+                                        onClick = { quickAddProduct = p },
+                                        modifier = Modifier.testTag("catalog_quick_add_${p.id}")
+                                    ) {
                                         Icon(Icons.Rounded.Add, contentDescription = "Добавить в дневник", tint = MaterialTheme.colorScheme.primary)
                                     }
                                 }
@@ -494,18 +497,26 @@ fun CatalogScreen(
     }
 
     quickAddProduct?.let { product ->
-        MealChoicePortionWrapper(
+        val prodCatName = allLocalPool.firstOrNull { it.product.id == product.id }?.categoryName ?: "Продукт"
+        FoodDetailAddSheet(
+            headerLabel = "Продукт",
             title = product.name,
-            selectedMeal = chosenMeal,
-            onMealSelect = { chosenMeal = it },
+            subtitle = prodCatName,
+            initialMeal = chosenMeal,
             defaultGrams = product.defaultServingG.toDouble(),
             caloriesPer100g = product.caloriesPer100g,
             proteinPer100g = product.proteinPer100g,
             fatPer100g = product.fatPer100g,
             carbsPer100g = product.carbsPer100g,
+            fiberPer100g = product.fiberPer100g,
             servingWeightHintG = null,
-            onConfirm = { grams ->
-                onAddProductToMeal(chosenMeal, product, grams)
+            barcode = product.barcode,
+            isVerified = product.isVerified,
+            isFavorite = product.id in catalogState.favoriteProductIds,
+            onToggleFavorite = { onToggleFavoriteProduct(product.id) },
+            onConfirm = { targetMeal, grams ->
+                chosenMeal = targetMeal
+                onAddProductToMeal(targetMeal, product, grams)
                 quickAddProduct = null
             },
             onDismiss = { quickAddProduct = null }
@@ -516,73 +527,29 @@ fun CatalogScreen(
         val safeWeight = recipe.totalWeightG.coerceAtLeast(1.0)
         val scale = 100.0 / safeWeight
         val oneServing = safeWeight / recipe.servingsCount.coerceAtLeast(1)
-        MealChoicePortionWrapper(
+        val recCatName = catalogState.recipes.firstOrNull { it.recipe.id == recipe.id }?.categoryName ?: "Блюдо"
+        FoodDetailAddSheet(
+            headerLabel = "Блюдо / Рецепт",
             title = recipe.name,
-            selectedMeal = chosenMeal,
-            onMealSelect = { chosenMeal = it },
+            subtitle = "$recCatName • блюдо ${safeWeight.roundToInt()} г",
+            initialMeal = chosenMeal,
             defaultGrams = oneServing,
             caloriesPer100g = recipe.totalCalories * scale,
             proteinPer100g = recipe.totalProtein * scale,
             fatPer100g = recipe.totalFat * scale,
             carbsPer100g = recipe.totalCarbs * scale,
-            servingWeightHintG = oneServing,
-            onConfirm = { grams ->
-                onAddRecipeToMeal(chosenMeal, recipe, grams)
+            fiberPer100g = recipe.totalFiber * scale,
+            servingWeightHintG = if (recipe.servingsCount > 1) oneServing else null,
+            barcode = null,
+            isVerified = recipe.isSystem,
+            isFavorite = recipe.isFavorite,
+            onToggleFavorite = { onToggleFavorite(recipe.id, !recipe.isFavorite) },
+            onConfirm = { targetMeal, grams ->
+                chosenMeal = targetMeal
+                onAddRecipeToMeal(targetMeal, recipe, grams)
                 quickAddRecipe = null
             },
             onDismiss = { quickAddRecipe = null }
-        )
-    }
-}
-
-@Composable
-private fun MealChoicePortionWrapper(
-    title: String,
-    selectedMeal: MealType,
-    onMealSelect: (MealType) -> Unit,
-    defaultGrams: Double,
-    caloriesPer100g: Double,
-    proteinPer100g: Double,
-    fatPer100g: Double,
-    carbsPer100g: Double,
-    servingWeightHintG: Double?,
-    onConfirm: (Double) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var stepMealChosen by rememberSaveable { mutableStateOf(false) }
-    if (!stepMealChosen) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text("Выберите приём пищи") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    MealType.entries.forEach { meal ->
-                        FilterChip(
-                            selected = meal == selectedMeal,
-                            onClick = { onMealSelect(meal) },
-                            label = { Text(meal.displayName) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = { stepMealChosen = true }) { Text("Далее") }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
-        )
-    } else {
-        EnterPortionDialog(
-            title = "$title (${selectedMeal.displayName})",
-            defaultGrams = defaultGrams,
-            caloriesPer100g = caloriesPer100g,
-            proteinPer100g = proteinPer100g,
-            fatPer100g = fatPer100g,
-            carbsPer100g = carbsPer100g,
-            servingWeightHintG = servingWeightHintG,
-            onConfirm = onConfirm,
-            onDismiss = onDismiss
         )
     }
 }
