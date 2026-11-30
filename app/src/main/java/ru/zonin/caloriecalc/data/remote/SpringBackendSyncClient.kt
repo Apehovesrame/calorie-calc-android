@@ -2,8 +2,10 @@ package ru.zonin.caloriecalc.data.remote
 
 import ru.zonin.caloriecalc.data.local.CalorieDatabase
 import ru.zonin.caloriecalc.data.local.PasswordHasher
+import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
+import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
@@ -307,6 +309,92 @@ class SpringBackendSyncClient(
         }
     }
 
+    suspend fun pushDiaryQuickCalories(
+        dateIso: String,
+        timeHhMm: String,
+        mealType: MealType,
+        itemName: String,
+        calories: Double,
+        protein: Double,
+        fat: Double,
+        carbs: Double,
+        fiber: Double
+    ) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            api.addDiaryEntry(
+                bearer,
+                CreateDiaryEntryRequestDto(
+                    dateIso = dateIso,
+                    timeHhMm = timeHhMm,
+                    mealType = mealType.name,
+                    itemType = "QUICK",
+                    weightGrams = 100.0,
+                    itemName = itemName,
+                    calories = calories,
+                    protein = protein,
+                    fat = fat,
+                    carbs = carbs,
+                    fiber = fiber
+                )
+            )
+        }
+    }
+
+    suspend fun pushCopyDiary(sourceDateIso: String, targetDateIso: String, mealType: MealType?) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            api.copyDiaryEntries(
+                bearer,
+                CopyDiaryRequestDto(sourceDateIso = sourceDateIso, targetDateIso = targetDateIso, mealType = mealType?.name)
+            )
+        }
+    }
+
+    suspend fun pushAddActivity(activity: ActivityLogEntity) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            api.addActivity(
+                bearer,
+                CreateActivityRequestDto(
+                    dateIso = activity.dateIso,
+                    timeHhMm = activity.timeHhMm,
+                    activityType = activity.activityType.name,
+                    title = activity.title,
+                    durationMin = activity.durationMin,
+                    caloriesOverride = activity.caloriesBurned
+                )
+            )
+        }
+    }
+
+    suspend fun pushDeleteActivity(activity: ActivityLogEntity) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            val remoteList = api.getActivities(bearer, activity.dateIso).body().orEmpty()
+            val match = remoteList.firstOrNull {
+                it.title.equals(activity.title, ignoreCase = true) && it.durationMin == activity.durationMin
+            }
+            match?.id?.let { api.deleteActivity(bearer, it) }
+        }
+    }
+
+    suspend fun pushDailyNote(note: DailyNoteEntity) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            api.upsertDailyNote(
+                bearer,
+                UpsertDailyNoteRequestDto(
+                    dateIso = note.dateIso,
+                    sleepHours = note.sleepHours,
+                    energyLevel = note.energyLevel,
+                    mood = note.mood,
+                    noteText = note.noteText
+                )
+            )
+        }
+    }
+
     suspend fun pushAddWater(dateIso: String, amountMl: Int) {
         val (api, bearer) = activeContext() ?: return
         runCatching {
@@ -598,6 +686,22 @@ class SpringBackendSyncClient(
             if (logs.isNotEmpty()) trackingDao.insertWaterLogs(logs)
         }
 
+        val actResp = runCatching { api.getActivities(bearer, todayIso) }.getOrNull()
+        if (actResp != null && actResp.isSuccessful && actResp.body() != null) {
+            trackingDao.deleteActivitiesForDate(localUser.id, todayIso)
+            val acts = actResp.body()!!.map { it.toLocalEntity(localUser.id) }
+            if (acts.isNotEmpty()) trackingDao.insertActivities(acts)
+        }
+
+        val noteResp = runCatching { api.getDailyNote(bearer, todayIso) }.getOrNull()
+        if (noteResp != null && noteResp.isSuccessful && noteResp.body() != null) {
+            val dto = noteResp.body()!!
+            if (dto.id != null || dto.noteText.isNotBlank() || !dto.mood.isNullOrBlank() || dto.sleepHours != null || dto.energyLevel != null) {
+                val existingNote = trackingDao.getDailyNoteForDate(localUser.id, dto.dateIso)
+                trackingDao.upsertDailyNote(dto.toLocalEntity(localUser.id).copy(id = existingNote?.id ?: 0L))
+            }
+        }
+
         val notifResp = runCatching { api.getNotificationPreferences(bearer) }.getOrNull()
         if (notifResp != null && notifResp.isSuccessful && notifResp.body() != null) {
             val n = notifResp.body()!!
@@ -698,7 +802,8 @@ class SpringBackendSyncClient(
                 totalCalories = rr.totalCalories,
                 totalProtein = rr.totalProtein,
                 totalFat = rr.totalFat,
-                totalCarbs = rr.totalCarbs
+                totalCarbs = rr.totalCarbs,
+                totalFiber = rr.totalFiber
             )
             val localRecipeId = if (existing != null) {
                 recipeDao.updateRecipe(entity)

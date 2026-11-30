@@ -29,11 +29,13 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BakeryDining
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DinnerDining
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LunchDining
 import androidx.compose.material.icons.rounded.MonitorWeight
@@ -84,8 +86,10 @@ import ru.zonin.caloriecalc.data.local.entity.RecipeWithCategory
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
+import ru.zonin.caloriecalc.domain.model.DiaryItemType
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.MealType
+import ru.zonin.caloriecalc.domain.model.WorkoutType
 import ru.zonin.caloriecalc.domain.validation.InputValidators
 import ru.zonin.caloriecalc.ui.components.CalorieArcGauge
 import ru.zonin.caloriecalc.ui.components.MacroPill
@@ -125,6 +129,12 @@ fun DiaryScreen(
     onShiftDate: (Long) -> Unit,
     onAddProductToMeal: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipeToMeal: (MealType, RecipeEntity, Double) -> Unit,
+    onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double) -> Unit = { _, _, _, _, _, _, _ -> },
+    onCopyFromYesterday: (MealType?) -> Unit = {},
+    onCopyToDate: (LocalDate, MealType?) -> Unit = { _, _ -> },
+    onAddActivity: (WorkoutType, String?, Int) -> Unit = { _, _, _ -> },
+    onDeleteActivity: (Long) -> Unit = {},
+    onSaveDailyNote: (Double?, Int?, String?, String) -> Unit = { _, _, _, _ -> },
     onUpdateEntryWeight: (DiaryEntryEntity, Double) -> Unit,
     onDeleteEntry: (Long) -> Unit,
     onAddWater: (Int) -> Unit,
@@ -140,6 +150,10 @@ fun DiaryScreen(
     var showWeightQuickDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<DiaryEntryEntity?>(null) }
     var showDiarySettingsDialog by rememberSaveable { mutableStateOf(false) }
+    var showAddActivityDialog by rememberSaveable { mutableStateOf(false) }
+    var showDailyNoteDialog by rememberSaveable { mutableStateOf(false) }
+    var showCopyDialog by rememberSaveable { mutableStateOf(false) }
+    var copyMealScope by remember { mutableStateOf<MealType?>(null) }
     val expandedMeals = remember {
         mutableStateMapOf(
             MealType.BREAKFAST to true,
@@ -264,6 +278,8 @@ fun DiaryScreen(
                             NutritionDashboardCard(
                                 user = user,
                                 diaryState = diaryState,
+                                showFiberBar = diarySettings.showFiberBar,
+                                showInsightsBar = diarySettings.showInsightsBar,
                                 modifier = Modifier.weight(1.3f)
                             )
                             WaterTrackerCard(
@@ -279,7 +295,12 @@ fun DiaryScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (diarySettings.showNutritionDashboard) {
-                                NutritionDashboardCard(user = user, diaryState = diaryState)
+                                NutritionDashboardCard(
+                                    user = user,
+                                    diaryState = diaryState,
+                                    showFiberBar = diarySettings.showFiberBar,
+                                    showInsightsBar = diarySettings.showInsightsBar
+                                )
                             }
                             if (diarySettings.showWaterTracker) {
                                 WaterTrackerCard(
@@ -296,13 +317,41 @@ fun DiaryScreen(
                 }
             }
 
-            // Заголовок приёмов пищи
+            // Заголовок приёмов пищи с быстрым копированием рациона
             item {
-                Text(
-                    text = "Приёмы пищи",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Приёмы пищи",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(
+                            onClick = { onCopyFromYesterday(null) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag("diary_copy_yesterday_btn")
+                        ) {
+                            Text("Со вчера")
+                        }
+                        TextButton(
+                            onClick = {
+                                copyMealScope = null
+                                showCopyDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag("diary_copy_date_btn")
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("На дату")
+                        }
+                    }
+                }
             }
 
             // Карточки приёмов пищи (учитывают фильтр видимых приёмов из настроек)
@@ -316,9 +365,32 @@ fun DiaryScreen(
                     expanded = isExpanded,
                     onToggleExpand = { expandedMeals[mealSection.mealType] = !isExpanded },
                     onAddClick = { pickerMeal = mealSection.mealType },
+                    onCopyClick = {
+                        copyMealScope = mealSection.mealType
+                        showCopyDialog = true
+                    },
                     onEditEntry = { editingEntry = it },
                     onDeleteEntry = onDeleteEntry
                 )
+            }
+
+            if (diarySettings.showActivityTracker) {
+                item {
+                    ActivityTrackerDiaryCard(
+                        activities = diaryState.activities,
+                        onAddClick = { showAddActivityDialog = true },
+                        onDelete = onDeleteActivity
+                    )
+                }
+            }
+
+            if (diarySettings.showDailyNote) {
+                item {
+                    DailyNoteDiaryCard(
+                        note = diaryState.dailyNote,
+                        onEditClick = { showDailyNoteDialog = true }
+                    )
+                }
             }
 
             if (diarySettings.showQuickWeightTracker) {
@@ -429,6 +501,19 @@ fun DiaryScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Замеры тела (плечи, грудь, талия, бёдра...)")
                 }
+
+                OutlinedButton(
+                    onClick = {
+                        showQuickAddSheet = false
+                        showAddActivityDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Rounded.FitnessCenter, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Тренировка / физическая активность")
+                }
             }
         }
     }
@@ -443,7 +528,46 @@ fun DiaryScreen(
             recentHistory = diaryState.recentHistory,
             onAddProduct = onAddProductToMeal,
             onAddRecipe = onAddRecipeToMeal,
+            onAddQuickCalories = onAddQuickCalories,
             onDismiss = { pickerMeal = null }
+        )
+    }
+
+    if (showAddActivityDialog) {
+        AddActivityDialog(
+            userWeightKg = user.weightKg,
+            onSave = { type, title, min ->
+                onAddActivity(type, title, min)
+                showAddActivityDialog = false
+            },
+            onDismiss = { showAddActivityDialog = false }
+        )
+    }
+
+    if (showDailyNoteDialog) {
+        DailyNoteDialog(
+            initialNote = diaryState.dailyNote,
+            onSave = { sleep, energy, mood, text ->
+                onSaveDailyNote(sleep, energy, mood, text)
+                showDailyNoteDialog = false
+            },
+            onDismiss = { showDailyNoteDialog = false }
+        )
+    }
+
+    if (showCopyDialog) {
+        CopyRationDialog(
+            selectedDate = selectedDate,
+            targetMeal = copyMealScope,
+            onCopyYesterday = {
+                onCopyFromYesterday(copyMealScope)
+                showCopyDialog = false
+            },
+            onCopyToDate = { targetDate ->
+                onCopyToDate(targetDate, copyMealScope)
+                showCopyDialog = false
+            },
+            onDismiss = { showCopyDialog = false }
         )
     }
 
@@ -536,9 +660,14 @@ private fun WeekDateStrip(
 private fun NutritionDashboardCard(
     user: UserEntity,
     diaryState: DiaryUiState,
+    showFiberBar: Boolean = true,
+    showInsightsBar: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNutritionColors.current
+    val burnedKcal = diaryState.burnedCaloriesTotal.roundToInt()
+    val adjustedTargetKcal = user.dailyCaloriesTarget + burnedKcal
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -546,39 +675,102 @@ private fun NutritionDashboardCard(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CalorieArcGauge(
-                consumedKcal = diaryState.consumedTotal.calories.roundToInt(),
-                targetKcal = user.dailyCaloriesTarget
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                MacroProgressBar(
-                    label = "Белки",
-                    consumedG = diaryState.consumedTotal.protein,
-                    targetG = user.proteinTargetG,
-                    barColor = colors.protein
-                )
-                MacroProgressBar(
-                    label = "Жиры",
-                    consumedG = diaryState.consumedTotal.fat,
-                    targetG = user.fatTargetG,
-                    barColor = colors.fat
-                )
-                MacroProgressBar(
-                    label = "Углеводы",
-                    consumedG = diaryState.consumedTotal.carbs,
-                    targetG = user.carbsTargetG,
-                    barColor = colors.carbs
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CalorieArcGauge(
+                        consumedKcal = diaryState.consumedTotal.calories.roundToInt(),
+                        targetKcal = adjustedTargetKcal
+                    )
+                    if (burnedKcal > 0) {
+                        Text(
+                            text = "Спорт: +$burnedKcal ккал",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.positive,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MacroProgressBar(
+                        label = "Белки",
+                        consumedG = diaryState.consumedTotal.protein,
+                        targetG = user.proteinTargetG,
+                        barColor = colors.protein
+                    )
+                    MacroProgressBar(
+                        label = "Жиры",
+                        consumedG = diaryState.consumedTotal.fat,
+                        targetG = user.fatTargetG,
+                        barColor = colors.fat
+                    )
+                    MacroProgressBar(
+                        label = "Углеводы",
+                        consumedG = diaryState.consumedTotal.carbs,
+                        targetG = user.carbsTargetG,
+                        barColor = colors.carbs
+                    )
+                    if (showFiberBar) {
+                        MacroProgressBar(
+                            label = "Клетчатка",
+                            consumedG = diaryState.consumedTotal.fiber,
+                            targetG = 30,
+                            barColor = colors.positive
+                        )
+                    }
+                }
+            }
+
+            if (showInsightsBar) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🔥 Серия: ${diaryState.streakDays} дн.",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.warning
+                            )
+                            val score = diaryState.nutritionScore
+                            Text(
+                                text = if (score.score > 0) "Индекс дня: ${score.score}/100 • ${score.label}" else "Индекс дня: —",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (diaryState.goalForecast.summary.isNotBlank()) {
+                            Text(
+                                text = diaryState.goalForecast.summary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -823,6 +1015,7 @@ private fun MealSectionCard(
     expanded: Boolean,
     onToggleExpand: () -> Unit,
     onAddClick: () -> Unit,
+    onCopyClick: () -> Unit,
     onEditEntry: (DiaryEntryEntity) -> Unit,
     onDeleteEntry: (Long) -> Unit
 ) {
@@ -874,6 +1067,17 @@ private fun MealSectionCard(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
+                        onClick = onCopyClick,
+                        modifier = Modifier.testTag("meal_copy_${section.mealType.name}")
+                    ) {
+                        Icon(
+                            Icons.Rounded.ContentCopy,
+                            contentDescription = "Копировать ${section.mealType.displayName}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
                         onClick = onAddClick,
                         modifier = Modifier.testTag("meal_add_${section.mealType.name}")
                     ) {
@@ -917,7 +1121,11 @@ private fun MealSectionCard(
                                             fontWeight = FontWeight.Medium
                                         )
                                         Text(
-                                            text = "${entry.calories.roundToInt()} ккал • ${entry.weightGrams.roundToInt()} г • ${entry.timeHhMm}",
+                                            text = if (entry.itemType == DiaryItemType.QUICK) {
+                                                "${entry.calories.roundToInt()} ккал • Быстрая запись • ${entry.timeHhMm}"
+                                            } else {
+                                                "${entry.calories.roundToInt()} ккал • ${entry.weightGrams.roundToInt()} г • ${entry.timeHhMm}"
+                                            },
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -929,8 +1137,10 @@ private fun MealSectionCard(
                                         }
                                     }
                                     Row {
-                                        IconButton(onClick = { onEditEntry(entry) }) {
-                                            Icon(Icons.Rounded.Edit, contentDescription = "Изменить массу", modifier = Modifier.size(18.dp))
+                                        if (entry.itemType != DiaryItemType.QUICK) {
+                                            IconButton(onClick = { onEditEntry(entry) }) {
+                                                Icon(Icons.Rounded.Edit, contentDescription = "Изменить массу", modifier = Modifier.size(18.dp))
+                                            }
                                         }
                                         IconButton(onClick = { onDeleteEntry(entry.id) }) {
                                             Icon(Icons.Rounded.DeleteOutline, contentDescription = "Удалить", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
@@ -1045,6 +1255,7 @@ private fun QuickWeightDiaryCard(
 ) {
     val colors = LocalNutritionColors.current
     Card(
+        modifier = Modifier.testTag("diary_weight_card"),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, colors.cardBorder)

@@ -51,8 +51,12 @@ data class NotificationPreferences(
  */
 data class DiarySettings(
     val showNutritionDashboard: Boolean = true,
+    val showFiberBar: Boolean = true,
+    val showInsightsBar: Boolean = true,
     val showWeekStrip: Boolean = true,
     val showWaterTracker: Boolean = true,
+    val showActivityTracker: Boolean = true,
+    val showDailyNote: Boolean = true,
     val showQuickWeightTracker: Boolean = true,
     val visibleMeals: Set<MealType> = MealType.entries.toSet()
 )
@@ -103,8 +107,12 @@ class AppPreferences(private val context: Context) {
         val FAVORITE_PRODUCTS = stringPreferencesKey("favorite_product_ids")
         val RECENT_INGREDIENTS = stringPreferencesKey("recent_ingredient_ids")
         val DIARY_SHOW_NUTRITION = booleanPreferencesKey("diary_show_nutrition")
+        val DIARY_SHOW_FIBER = booleanPreferencesKey("diary_show_fiber")
+        val DIARY_SHOW_INSIGHTS = booleanPreferencesKey("diary_show_insights")
         val DIARY_SHOW_WEEK_STRIP = booleanPreferencesKey("diary_show_week_strip")
         val DIARY_SHOW_WATER = booleanPreferencesKey("diary_show_water")
+        val DIARY_SHOW_ACTIVITY = booleanPreferencesKey("diary_show_activity")
+        val DIARY_SHOW_NOTE = booleanPreferencesKey("diary_show_note")
         val DIARY_SHOW_WEIGHT = booleanPreferencesKey("diary_show_weight")
         val DIARY_VISIBLE_MEALS = stringPreferencesKey("diary_visible_meals")
     }
@@ -140,8 +148,12 @@ class AppPreferences(private val context: Context) {
             ),
             diarySettings = DiarySettings(
                 showNutritionDashboard = prefs[Keys.DIARY_SHOW_NUTRITION] ?: true,
+                showFiberBar = prefs[Keys.DIARY_SHOW_FIBER] ?: true,
+                showInsightsBar = prefs[Keys.DIARY_SHOW_INSIGHTS] ?: true,
                 showWeekStrip = prefs[Keys.DIARY_SHOW_WEEK_STRIP] ?: true,
                 showWaterTracker = prefs[Keys.DIARY_SHOW_WATER] ?: true,
+                showActivityTracker = prefs[Keys.DIARY_SHOW_ACTIVITY] ?: true,
+                showDailyNote = prefs[Keys.DIARY_SHOW_NOTE] ?: true,
                 showQuickWeightTracker = prefs[Keys.DIARY_SHOW_WEIGHT] ?: true,
                 visibleMeals = (prefs[Keys.DIARY_VISIBLE_MEALS] ?: "")
                     .split(",")
@@ -225,8 +237,12 @@ class AppPreferences(private val context: Context) {
     suspend fun updateDiarySettings(diarySettings: DiarySettings) {
         context.dataStore.edit { prefs ->
             prefs[Keys.DIARY_SHOW_NUTRITION] = diarySettings.showNutritionDashboard
+            prefs[Keys.DIARY_SHOW_FIBER] = diarySettings.showFiberBar
+            prefs[Keys.DIARY_SHOW_INSIGHTS] = diarySettings.showInsightsBar
             prefs[Keys.DIARY_SHOW_WEEK_STRIP] = diarySettings.showWeekStrip
             prefs[Keys.DIARY_SHOW_WATER] = diarySettings.showWaterTracker
+            prefs[Keys.DIARY_SHOW_ACTIVITY] = diarySettings.showActivityTracker
+            prefs[Keys.DIARY_SHOW_NOTE] = diarySettings.showDailyNote
             prefs[Keys.DIARY_SHOW_WEIGHT] = diarySettings.showQuickWeightTracker
             val safeMeals = diarySettings.visibleMeals.ifEmpty { setOf(MealType.BREAKFAST) }
             prefs[Keys.DIARY_VISIBLE_MEALS] = safeMeals.joinToString(",") { it.name }

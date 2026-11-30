@@ -15,6 +15,7 @@ import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
+import ru.zonin.caloriecalc.domain.model.WorkoutType
 
 /**
  * Таблица пользователей (`users`), синхронизированная с таблицей пользователей PostgreSQL.
@@ -163,7 +164,9 @@ data class RecipeEntity(
     @ColumnInfo(name = "total_fat")
     val totalFat: Double,
     @ColumnInfo(name = "total_carbs")
-    val totalCarbs: Double
+    val totalCarbs: Double,
+    @ColumnInfo(name = "total_fiber", defaultValue = "0.0")
+    val totalFiber: Double = 0.0
 )
 
 /**
@@ -237,7 +240,9 @@ data class DiaryEntryEntity(
     val calories: Double,
     val protein: Double,
     val fat: Double,
-    val carbs: Double
+    val carbs: Double,
+    @ColumnInfo(defaultValue = "0.0")
+    val fiber: Double = 0.0
 )
 
 /**
@@ -309,6 +314,70 @@ data class BodyMeasurementEntity(
 )
 
 /**
+ * Таблица тренировок и физической активности (`activity_logs`).
+ */
+@Entity(
+    tableName = "activity_logs",
+    foreignKeys = [
+        ForeignKey(
+            entity = UserEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["user_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["user_id", "date_iso"])]
+)
+data class ActivityLogEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    @ColumnInfo(name = "user_id")
+    val userId: Long,
+    @ColumnInfo(name = "date_iso")
+    val dateIso: String,
+    @ColumnInfo(name = "time_hh_mm")
+    val timeHhMm: String,
+    @ColumnInfo(name = "activity_type")
+    val activityType: WorkoutType,
+    val title: String,
+    @ColumnInfo(name = "duration_min")
+    val durationMin: Int,
+    @ColumnInfo(name = "calories_burned")
+    val caloriesBurned: Double
+)
+
+/**
+ * Таблица заметок, сна, энергии и настроения за день (`daily_notes`).
+ */
+@Entity(
+    tableName = "daily_notes",
+    foreignKeys = [
+        ForeignKey(
+            entity = UserEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["user_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["user_id", "date_iso"], unique = true)]
+)
+data class DailyNoteEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    @ColumnInfo(name = "user_id")
+    val userId: Long,
+    @ColumnInfo(name = "date_iso")
+    val dateIso: String,
+    @ColumnInfo(name = "sleep_hours")
+    val sleepHours: Double? = null,
+    @ColumnInfo(name = "energy_level")
+    val energyLevel: Int? = null,
+    val mood: String? = null,
+    @ColumnInfo(name = "note_text")
+    val noteText: String = ""
+)
+
+/**
  * Проекция продукта с названием категории из SQL-запроса `JOIN`.
  */
 data class ProductWithCategory(
@@ -364,5 +433,6 @@ data class DailyNutritionRow(
     @ColumnInfo(name = "total_protein") val totalProtein: Double,
     @ColumnInfo(name = "total_fat") val totalFat: Double,
     @ColumnInfo(name = "total_carbs") val totalCarbs: Double,
+    @ColumnInfo(name = "total_fiber") val totalFiber: Double = 0.0,
     @ColumnInfo(name = "entries_count") val entriesCount: Int
 )

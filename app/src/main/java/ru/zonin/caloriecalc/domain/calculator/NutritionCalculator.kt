@@ -4,8 +4,13 @@ import ru.zonin.caloriecalc.domain.model.ActivityLevel
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
+import ru.zonin.caloriecalc.domain.model.WorkoutType
 import java.time.LocalDate
 import java.time.Period
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -105,6 +110,27 @@ data class RecipeNutritionResult(
     val total: NutritionSummary,
     val per100g: NutritionSummary,
     val perServing: NutritionSummary
+)
+
+/**
+ * Автоматический индекс качества дня «Индекс питания» (0–100 баллов).
+ */
+data class DailyNutritionScore(
+    val score: Int,
+    val label: String,
+    val calorieScore: Int,
+    val macroScore: Int,
+    val waterScore: Int,
+    val fiberScore: Int
+)
+
+/**
+ * Прогноз достижения целевого веса на основе среднего дефицита/профицита калорий.
+ */
+data class GoalForecastResult(
+    val daysToGoal: Int? = null,
+    val forecastDateIso: String? = null,
+    val summary: String
 )
 
 /**
@@ -322,6 +348,133 @@ object NutritionCalculator {
         return MealType.entries.associateWith { mealType ->
             val pct = distribution[mealType] ?: mealType.defaultPercent
             (dailyCalories * (pct / 100.0)).roundToInt()
+        }
+    }
+
+    /**
+     * Вычисляет сожжённые калории для тренировки по формуле MET × масса × длительность(ч).
+     */
+    fun calculateActivityCalories(
+        workoutType: WorkoutType,
+        durationMin: Int,
+        weightKg: Double
+    ): Double {
+        val safeWeight = weightKg.coerceIn(30.0, 300.0)
+        val safeMin = durationMin.coerceIn(1, 600)
+        return round1(workoutType.met * safeWeight * (safeMin / 60.0))
+    }
+
+    /**
+     * Вычисляет индекс питания (0–100): 40 баллов калории, 30 БЖУ, 15 вода, 15 клетчатка.
+     */
+    fun calculateDailyNutritionScore(
+        consumedCalories: Double,
+        targetCalories: Int,
+        burnedCalories: Double,
+        proteinG: Double,
+        proteinTargetG: Int,
+        fatG: Double,
+        fatTargetG: Int,
+        carbsG: Double,
+        carbsTargetG: Int,
+        fiberG: Double,
+        waterMl: Int,
+        waterTargetMl: Int,
+        hasEntries: Boolean
+    ): DailyNutritionScore {
+        if (!hasEntries && waterMl <= 0) {
+            return DailyNutritionScore(0, "Нет данных за день", 0, 0, 0, 0)
+        }
+        val effectiveTarget = (targetCalories + burnedCalories.coerceAtLeast(0.0)).coerceAtLeast(800.0)
+        var calScore = 0
+        var macroScore = 0
+        if (hasEntries) {
+            val calDiff = (abs((consumedCalories / effectiveTarget) - 1.0) - 0.10).coerceAtLeast(0.0)
+            calScore = (40.0 * (1.0 - calDiff / 0.40).coerceAtLeast(0.0)).roundToInt()
+
+            val pScore = macroPartScore(proteinG, proteinTargetG)
+            val fScore = macroPartScore(fatG, fatTargetG)
+            val cScore = macroPartScore(carbsG, carbsTargetG)
+            macroScore = (pScore + fScore + cScore).roundToInt()
+        }
+        val waterScore = (15.0 * (waterMl / waterTargetMl.coerceAtLeast(500).toDouble()).coerceIn(0.0, 1.0)).roundToInt()
+        val fiberScore = (15.0 * (fiberG / 30.0).coerceIn(0.0, 1.0)).roundToInt()
+        val total = (calScore + macroScore + waterScore + fiberScore).coerceIn(0, 100)
+        val label = when {
+            total >= 85 -> "Отлично"
+            total >= 65 -> "Хорошо"
+            total >= 40 -> "Удовлетворительно"
+            else -> "Нужно скорректировать"
+        }
+        return DailyNutritionScore(total, label, calScore, macroScore, waterScore, fiberScore)
+    }
+
+    private fun macroPartScore(actualG: Double, targetG: Int): Double {
+        if (targetG <= 0) return 10.0
+        val ratio = actualG / targetG.toDouble()
+        val diff = (abs(ratio - 1.0) - 0.15).coerceAtLeast(0.0)
+        return 10.0 * (1.0 - diff / 0.45).coerceAtLeast(0.0)
+    }
+
+    /**
+     * Считает непрерывную серию дней ведения дневника (стрик).
+     */
+    fun calculateStreakDays(loggedDatesIso: Set<String>, today: LocalDate = LocalDate.now()): Int {
+        var streak = 0
+        var cursor = if (today.toString() in loggedDatesIso) today else today.minusDays(1)
+        while (cursor.toString() in loggedDatesIso) {
+            streak++
+            cursor = cursor.minusDays(1)
+        }
+        return streak
+    }
+
+    /**
+     * Прогнозирует дату достижения целевого веса (7700 ккал ≈ 1 кг).
+     */
+    fun calculateGoalForecast(
+        currentWeightKg: Double,
+        targetWeightKg: Double,
+        tdeeKcal: Int,
+        loggedDayNetCalories: List<Double>,
+        referenceDate: LocalDate = LocalDate.now()
+    ): GoalForecastResult {
+        val diff = currentWeightKg - targetWeightKg
+        if (abs(diff) <= 0.2) {
+            return GoalForecastResult(0, referenceDate.toString(), "Цель по весу достигнута")
+        }
+        if (loggedDayNetCalories.size < 2) {
+            return GoalForecastResult(summary = "Ведите дневник от 2 дней для прогноза даты цели")
+        }
+        val avgNet = loggedDayNetCalories.average()
+        val dailyDelta = avgNet - tdeeKcal
+        val fmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("ru"))
+
+        return if (diff > 0.2) {
+            if (dailyDelta >= -50.0) {
+                GoalForecastResult(summary = "По последним дням нет дефицита калорий")
+            } else {
+                val days = ceil((diff * 7700.0) / (-dailyDelta)).toInt().coerceIn(1, 730)
+                val targetDate = referenceDate.plusDays(days.toLong())
+                GoalForecastResult(
+                    daysToGoal = days,
+                    forecastDateIso = targetDate.toString(),
+                    summary = "Прогноз цели (${String.format(Locale.US, "%.1f", targetWeightKg)} кг): ~${targetDate.format(fmt)} ($days дн.)"
+                )
+            }
+        } else {
+            val toGain = -diff
+            if (dailyDelta <= 50.0) {
+                GoalForecastResult(summary = "По последним дням нет профицита калорий")
+            } else {
+                val days = ceil((toGain * 7700.0) / dailyDelta).toInt().coerceIn(1, 730)
+                val targetDate = referenceDate.plusDays(days.toLong())
+                GoalForecastResult(
+                    daysToGoal = days,
+                    forecastDateIso = targetDate.toString(),
+                    summary = "Прогноз цели (${String.format(Locale.US, "%.1f", targetWeightKg)} кг): ~${targetDate.format(fmt)} ($days дн.)"
+                )
+            }
         }
     }
 

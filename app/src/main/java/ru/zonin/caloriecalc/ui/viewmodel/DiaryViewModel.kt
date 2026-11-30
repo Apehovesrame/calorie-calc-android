@@ -11,15 +11,20 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
+import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
 import ru.zonin.caloriecalc.data.repository.CalorieRepository
+import ru.zonin.caloriecalc.domain.calculator.DailyNutritionScore
+import ru.zonin.caloriecalc.domain.calculator.GoalForecastResult
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.calculator.NutritionSummary
 import ru.zonin.caloriecalc.domain.model.MealType
+import ru.zonin.caloriecalc.domain.model.WorkoutType
 import java.time.LocalDate
 
 /**
@@ -32,6 +37,19 @@ data class MealSectionUi(
     val entries: List<DiaryEntryEntity>
 )
 
+private data class DayLogsBundle(
+    val entries: List<DiaryEntryEntity> = emptyList(),
+    val waterTotal: Int = 0,
+    val waterLogs: List<WaterLogEntity> = emptyList(),
+    val activities: List<ActivityLogEntity> = emptyList(),
+    val dailyNote: DailyNoteEntity? = null
+)
+
+private data class InsightsHistoryBundle(
+    val history90d: List<DiaryEntryEntity> = emptyList(),
+    val activities14d: List<ActivityLogEntity> = emptyList()
+)
+
 /**
  * Состояние главного экрана «Дневник питания».
  */
@@ -40,13 +58,19 @@ data class DiaryUiState(
     val consumedTotal: NutritionSummary = NutritionSummary(),
     val waterTotalMl: Int = 0,
     val waterLogs: List<WaterLogEntity> = emptyList(),
+    val activities: List<ActivityLogEntity> = emptyList(),
+    val burnedCaloriesTotal: Double = 0.0,
+    val dailyNote: DailyNoteEntity? = null,
     val meals: List<MealSectionUi> = emptyList(),
     val recentHistory: List<DiaryEntryEntity> = emptyList(),
+    val nutritionScore: DailyNutritionScore = DailyNutritionScore(0, "Нет данных за день", 0, 0, 0, 0),
+    val streakDays: Int = 0,
+    val goalForecast: GoalForecastResult = GoalForecastResult(summary = ""),
     val feedbackMessage: String? = null
 )
 
 /**
- * ViewModel ведения дневника питания, водного баланса и быстрого добавления блюд.
+ * ViewModel ведения дневника питания, водного баланса, активности, заметок и быстрого добавления блюд.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
@@ -55,55 +79,75 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
     private val selectedDateFlow = MutableStateFlow(LocalDate.now())
     private val feedbackFlow = MutableStateFlow<String?>(null)
 
-    private val entriesFlow = combine(currentUserState, selectedDateFlow) { user, date ->
+    private val userDateFlow = combine(currentUserState, selectedDateFlow) { user, date ->
         user?.id to date.toString()
-    }.flatMapLatest { (userId, dateIso) ->
+    }
+
+    private val entriesFlow = userDateFlow.flatMapLatest { (userId, dateIso) ->
         if (userId == null) flowOf(emptyList()) else repository.observeDiaryForDate(userId, dateIso)
     }
 
-    private val waterTotalFlow = combine(currentUserState, selectedDateFlow) { user, date ->
-        user?.id to date.toString()
-    }.flatMapLatest { (userId, dateIso) ->
+    private val waterTotalFlow = userDateFlow.flatMapLatest { (userId, dateIso) ->
         if (userId == null) flowOf(0) else repository.observeWaterTotal(userId, dateIso)
     }
 
-    private val waterLogsFlow = combine(currentUserState, selectedDateFlow) { user, date ->
-        user?.id to date.toString()
-    }.flatMapLatest { (userId, dateIso) ->
+    private val waterLogsFlow = userDateFlow.flatMapLatest { (userId, dateIso) ->
         if (userId == null) flowOf(emptyList()) else repository.observeWaterLogs(userId, dateIso)
     }
 
-    private val recentEntriesFlow = currentUserState.flatMapLatest { user ->
-        if (user == null) {
-            flowOf(emptyList())
-        } else {
+    private val activitiesFlow = userDateFlow.flatMapLatest { (userId, dateIso) ->
+        if (userId == null) flowOf(emptyList()) else repository.observeActivitiesForDate(userId, dateIso)
+    }
+
+    private val dailyNoteFlow = userDateFlow.flatMapLatest { (userId, dateIso) ->
+        if (userId == null) flowOf(null) else repository.observeDailyNoteForDate(userId, dateIso)
+    }
+
+    private val dayDataFlow = combine(
+        entriesFlow,
+        waterTotalFlow,
+        waterLogsFlow,
+        activitiesFlow,
+        dailyNoteFlow
+    ) { entries, waterTotal, waterLogs, activities, dailyNote ->
+        DayLogsBundle(entries, waterTotal, waterLogs, activities, dailyNote)
+    }
+
+    private val entries90dFlow = currentUserState.flatMapLatest { user ->
+        if (user == null) flowOf(emptyList())
+        else {
             val end = LocalDate.now()
-            val start = end.minusDays(14)
+            val start = end.minusDays(90)
             repository.observeEntriesInRange(user.id, start.toString(), end.toString())
         }
+    }
+
+    private val activities14dFlow = currentUserState.flatMapLatest { user ->
+        if (user == null) flowOf(emptyList())
+        else {
+            val end = LocalDate.now()
+            val start = end.minusDays(14)
+            repository.observeActivitiesInRange(user.id, start.toString(), end.toString())
+        }
+    }
+
+    private val insightsHistoryFlow = combine(entries90dFlow, activities14dFlow) { e90, a14 ->
+        InsightsHistoryBundle(e90, a14)
     }
 
     val uiState: StateFlow<DiaryUiState> = combine(
         currentUserState,
         selectedDateFlow,
-        entriesFlow,
-        waterTotalFlow,
-        waterLogsFlow,
-        recentEntriesFlow,
+        dayDataFlow,
+        insightsHistoryFlow,
         feedbackFlow
-    ) { values ->
-        val user = values[0] as UserEntity?
-        val date = values[1] as LocalDate
-        @Suppress("UNCHECKED_CAST")
-        val entries = values[2] as List<DiaryEntryEntity>
-        val waterTotal = values[3] as Int
-        @Suppress("UNCHECKED_CAST")
-        val waterLogs = values[4] as List<WaterLogEntity>
-        @Suppress("UNCHECKED_CAST")
-        val recentEntries = values[5] as List<DiaryEntryEntity>
-        val feedback = values[6] as String?
+    ) { user, date, dayBundle, historyBundle, feedback ->
+        val entries = dayBundle.entries
+        val today = LocalDate.now()
+        val cutoff14 = today.minusDays(14).toString()
 
-        val distinctHistory = recentEntries
+        val distinctHistory = historyBundle.history90d
+            .filter { it.dateIso >= cutoff14 && it.itemType != ru.zonin.caloriecalc.domain.model.DiaryItemType.QUICK }
             .distinctBy { "${it.itemType.name}_${it.productId ?: 0L}_${it.recipeId ?: 0L}_${it.itemName}" }
             .take(25)
 
@@ -121,6 +165,7 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
                 protein = e.protein,
                 fat = e.fat,
                 carbs = e.carbs,
+                fiber = e.fiber,
                 weightGrams = e.weightGrams
             )
         }
@@ -134,6 +179,7 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
                     protein = e.protein,
                     fat = e.fat,
                     carbs = e.carbs,
+                    fiber = e.fiber,
                     weightGrams = e.weightGrams
                 )
             }
@@ -145,13 +191,68 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
             )
         }
 
+        val burnedTotal = dayBundle.activities.sumOf { it.caloriesBurned }
+        val score = if (user != null) {
+            NutritionCalculator.calculateDailyNutritionScore(
+                consumedCalories = total.calories,
+                targetCalories = user.dailyCaloriesTarget,
+                burnedCalories = burnedTotal,
+                proteinG = total.protein,
+                proteinTargetG = user.proteinTargetG,
+                fatG = total.fat,
+                fatTargetG = user.fatTargetG,
+                carbsG = total.carbs,
+                carbsTargetG = user.carbsTargetG,
+                fiberG = total.fiber,
+                waterMl = dayBundle.waterTotal,
+                waterTargetMl = user.waterTargetMl,
+                hasEntries = entries.isNotEmpty()
+            )
+        } else {
+            DailyNutritionScore(0, "Нет данных за день", 0, 0, 0, 0)
+        }
+
+        val loggedDates = historyBundle.history90d.map { it.dateIso }.toSet()
+        val streakDays = NutritionCalculator.calculateStreakDays(loggedDates, today)
+
+        val foodByDate14 = historyBundle.history90d
+            .filter { it.dateIso >= cutoff14 }
+            .groupBy { it.dateIso }
+            .mapValues { (_, list) -> list.sumOf { it.calories } }
+        val burnedByDate14 = historyBundle.activities14d
+            .groupBy { it.dateIso }
+            .mapValues { (_, list) -> list.sumOf { it.caloriesBurned } }
+        val netDailyCalories = foodByDate14.map { (d, food) -> food - (burnedByDate14[d] ?: 0.0) }
+
+        val forecast = if (user != null) {
+            val age = NutritionCalculator.calculateAgeYears(user.birthDateIso, today)
+            val tdee = NutritionCalculator.calculateDailyTargets(
+                user.gender, age, user.heightCm, user.weightKg, user.activityLevel, user.goal
+            ).tdee
+            NutritionCalculator.calculateGoalForecast(
+                currentWeightKg = user.weightKg,
+                targetWeightKg = user.targetWeightKg,
+                tdeeKcal = tdee,
+                loggedDayNetCalories = netDailyCalories,
+                referenceDate = today
+            )
+        } else {
+            GoalForecastResult(summary = "")
+        }
+
         DiaryUiState(
             selectedDate = date,
             consumedTotal = total,
-            waterTotalMl = waterTotal,
-            waterLogs = waterLogs,
+            waterTotalMl = dayBundle.waterTotal,
+            waterLogs = dayBundle.waterLogs,
+            activities = dayBundle.activities,
+            burnedCaloriesTotal = burnedTotal,
+            dailyNote = dayBundle.dailyNote,
             meals = mealSections,
             recentHistory = distinctHistory,
+            nutritionScore = score,
+            streakDays = streakDays,
+            goalForecast = forecast,
             feedbackMessage = feedback
         )
     }.stateIn(
@@ -194,6 +295,57 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         }
     }
 
+    fun addQuickCaloriesToMeal(
+        mealType: MealType,
+        itemName: String,
+        calories: Double,
+        protein: Double,
+        fat: Double,
+        carbs: Double,
+        fiber: Double
+    ) {
+        val userId = currentUserState.value?.id ?: return
+        val dateIso = selectedDateFlow.value.toString()
+        viewModelScope.launch {
+            repository.addQuickCaloriesToDiary(userId, dateIso, mealType, itemName, calories, protein, fat, carbs, fiber)
+            val title = itemName.trim().ifEmpty { "Быстрые калории" }
+            feedbackFlow.value = "Добавлено в ${mealType.displayName}: $title (${calories.toInt()} ккал)"
+        }
+    }
+
+    fun copyFromPreviousDay(mealType: MealType?) {
+        val userId = currentUserState.value?.id ?: return
+        val targetDate = selectedDateFlow.value
+        val sourceIso = targetDate.minusDays(1).toString()
+        viewModelScope.launch {
+            val count = repository.copyDiaryEntries(userId, sourceIso, targetDate.toString(), mealType)
+            feedbackFlow.value = if (count > 0) {
+                "Скопировано со вчера: $count поз."
+            } else {
+                "За вчерашний день нет позиций для копирования"
+            }
+        }
+    }
+
+    fun copyCurrentToDate(targetDate: LocalDate, mealType: MealType?) {
+        val userId = currentUserState.value?.id ?: return
+        val sourceIso = selectedDateFlow.value.toString()
+        val targetIso = targetDate.toString()
+        if (sourceIso == targetIso) {
+            feedbackFlow.value = "Выберите другую дату для копирования"
+            return
+        }
+        viewModelScope.launch {
+            val count = repository.copyDiaryEntries(userId, sourceIso, targetIso, mealType)
+            if (count > 0) {
+                selectedDateFlow.value = targetDate
+                feedbackFlow.value = "Скопировано на $targetIso: $count поз."
+            } else {
+                feedbackFlow.value = "Нет позиций для копирования"
+            }
+        }
+    }
+
     fun updateEntryWeight(entry: DiaryEntryEntity, newGrams: Double) {
         viewModelScope.launch {
             repository.updateDiaryEntryWeight(entry, newGrams)
@@ -208,6 +360,31 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         }
     }
 
+    fun addActivity(workoutType: WorkoutType, title: String?, durationMin: Int, caloriesOverride: Double? = null) {
+        val userId = currentUserState.value?.id ?: return
+        val dateIso = selectedDateFlow.value.toString()
+        viewModelScope.launch {
+            repository.addActivity(userId, dateIso, workoutType, title, durationMin, caloriesOverride)
+            feedbackFlow.value = "Тренировка добавлена: ${title?.trim()?.ifEmpty { null } ?: workoutType.displayName}"
+        }
+    }
+
+    fun deleteActivity(activityId: Long) {
+        viewModelScope.launch {
+            repository.deleteActivity(activityId)
+            feedbackFlow.value = "Запись активности удалена"
+        }
+    }
+
+    fun saveDailyNote(sleepHours: Double?, energyLevel: Int?, mood: String?, noteText: String) {
+        val userId = currentUserState.value?.id ?: return
+        val dateIso = selectedDateFlow.value.toString()
+        viewModelScope.launch {
+            repository.upsertDailyNote(userId, dateIso, sleepHours, energyLevel, mood, noteText)
+            feedbackFlow.value = "Заметка за день сохранена"
+        }
+    }
+
     fun addWater(amountMl: Int) {
         val userId = currentUserState.value?.id ?: return
         val dateIso = selectedDateFlow.value.toString()
@@ -217,9 +394,6 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         }
     }
 
-    /**
-     * Устанавливает точный объём воды за выбранную дату (мл).
-     */
     fun setWaterTotal(amountMl: Int) {
         val userId = currentUserState.value?.id ?: return
         val dateIso = selectedDateFlow.value.toString()
@@ -230,17 +404,11 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         }
     }
 
-    /**
-     * Изменяет текущий объём воды на [deltaMl] (например, `+250` или `-250` мл).
-     */
     fun adjustWater(deltaMl: Int) {
         val next = (uiState.value.waterTotalMl + deltaMl).coerceIn(0, 5000)
         setWaterTotal(next)
     }
 
-    /**
-     * Удаляет последнюю запись воды за выбранный день.
-     */
     fun undoLastWaterLog() {
         val lastLog = uiState.value.waterLogs.firstOrNull() ?: return
         viewModelScope.launch {

@@ -2,6 +2,8 @@ package ru.zonin.caloriecalc.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,10 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
@@ -64,7 +69,7 @@ import kotlin.math.roundToInt
 /**
  * Модальная панель выбора продукта, рецепта, избранного или истории для добавления в приём пищи.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddFoodToMealSheet(
     targetMeal: MealType,
@@ -75,6 +80,7 @@ fun AddFoodToMealSheet(
     recentHistory: List<DiaryEntryEntity> = emptyList(),
     onAddProduct: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipe: (MealType, RecipeEntity, Double) -> Unit,
+    onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double) -> Unit = { _, _, _, _, _, _, _ -> },
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -142,62 +148,66 @@ fun AddFoodToMealSheet(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            LazyRow(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 2.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                item {
-                    FilterChip(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        label = { Text("Продукты") },
-                        modifier = Modifier.testTag("add_food_tab_products")
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        label = { Text("Рецепты") },
-                        modifier = Modifier.testTag("add_food_tab_recipes")
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        label = { Text("Избранное (${favoriteRecipes.size})") },
-                        modifier = Modifier.testTag("add_food_tab_favorites")
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        label = { Text("История (${filteredHistory.size})") },
-                        modifier = Modifier.testTag("add_food_tab_history")
-                    )
-                }
+                FilterChip(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    label = { Text("Продукты") },
+                    modifier = Modifier.testTag("add_food_tab_products")
+                )
+                FilterChip(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    label = { Text("Рецепты") },
+                    modifier = Modifier.testTag("add_food_tab_recipes")
+                )
+                FilterChip(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("Избранное (${favoriteRecipes.size})") },
+                    modifier = Modifier.testTag("add_food_tab_favorites")
+                )
+                FilterChip(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("История (${filteredHistory.size})") },
+                    modifier = Modifier.testTag("add_food_tab_history")
+                )
+                FilterChip(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("Быстрые ккал") },
+                    modifier = Modifier.testTag("add_food_tab_quick")
+                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Поиск по названию...") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("add_food_search_input"),
-                shape = RoundedCornerShape(14.dp)
-            )
+            if (selectedTab != 4) {
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Поиск по названию...") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("add_food_search_input"),
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
 
             if (selectedTab == 0 || selectedTab == 1) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -242,7 +252,15 @@ fun AddFoodToMealSheet(
             Spacer(modifier = Modifier.height(8.dp))
             val colors = LocalNutritionColors.current
 
-            LazyColumn(
+            if (selectedTab == 4) {
+                QuickCaloriesInputBlock(
+                    selectedMeal = selectedMeal,
+                    onAddQuick = { title, cal, p, f, c, fib ->
+                        onAddQuickCalories(selectedMeal, title, cal, p, f, c, fib)
+                        onDismiss()
+                    }
+                )
+            } else LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 200.dp, max = 380.dp),
@@ -566,4 +584,107 @@ fun EnterPortionDialog(
             TextButton(onClick = onDismiss) { Text("Отмена") }
         }
     )
+}
+
+@Composable
+private fun QuickCaloriesInputBlock(
+    selectedMeal: MealType,
+    onAddQuick: (title: String, cal: Double, prot: Double, fat: Double, carbs: Double, fiber: Double) -> Unit
+) {
+    var nameText by rememberSaveable { mutableStateOf("") }
+    var calText by rememberSaveable { mutableStateOf("") }
+    var protText by rememberSaveable { mutableStateOf("") }
+    var fatText by rememberSaveable { mutableStateOf("") }
+    var carbText by rememberSaveable { mutableStateOf("") }
+    var fiberText by rememberSaveable { mutableStateOf("") }
+    var errorText by rememberSaveable { mutableStateOf<String?>(null) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 4.dp)
+    ) {
+        Text(
+            text = "Добавьте блюдо одной цифрой калорий без выбора ингредиентов (БЖУ и клетчатка — по желанию).",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = nameText,
+            onValueChange = { nameText = it },
+            label = { Text("Название (напр. Обед в кафе)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = calText,
+                onValueChange = { calText = it; errorText = null },
+                label = { Text("Калории *") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("quick_cal_input")
+            )
+            OutlinedTextField(
+                value = fiberText,
+                onValueChange = { fiberText = it },
+                label = { Text("Клетчатка (г)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = protText,
+                onValueChange = { protText = it },
+                label = { Text("Белки") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = fatText,
+                onValueChange = { fatText = it },
+                label = { Text("Жиры") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = carbText,
+                onValueChange = { carbText = it },
+                label = { Text("Углеводы") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (errorText != null) {
+            Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
+        Button(
+            onClick = {
+                val cal = calText.trim().replace(',', '.').toDoubleOrNull()
+                if (cal == null || cal < 1.0 || cal > 5000.0) {
+                    errorText = "Укажите калории от 1 до 5000 ккал"
+                } else {
+                    val p = protText.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                    val f = fatText.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                    val c = carbText.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                    val fib = fiberText.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                    onAddQuick(nameText.trim().ifEmpty { "Быстрые калории" }, cal, p, f, c, fib)
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("add_food_quick_submit"),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("Добавить в «${selectedMeal.displayName}»")
+        }
+    }
 }

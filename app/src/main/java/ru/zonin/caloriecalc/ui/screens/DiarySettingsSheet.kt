@@ -174,6 +174,22 @@ fun DiarySettingsSheet(
                         }
                     )
                     SettingsTogglePillRow(
+                        title = "Шкала клетчатки (г / 30 г)",
+                        subtitle = "Пищевые волокна под прогрессом БЖУ",
+                        checked = diarySettings.showFiberBar,
+                        onCheckedChange = {
+                            onUpdateDiarySettings(diarySettings.copy(showFiberBar = it))
+                        }
+                    )
+                    SettingsTogglePillRow(
+                        title = "Стрик, индекс дня и прогноз цели",
+                        subtitle = "Серия дней без пропусков, балл 0–100 и прогноз веса",
+                        checked = diarySettings.showInsightsBar,
+                        onCheckedChange = {
+                            onUpdateDiarySettings(diarySettings.copy(showInsightsBar = it))
+                        }
+                    )
+                    SettingsTogglePillRow(
                         title = "Лента дней недели",
                         subtitle = "Быстрый календарь из 7 дней под датой",
                         checked = diarySettings.showWeekStrip,
@@ -190,6 +206,22 @@ fun DiarySettingsSheet(
                         checked = diarySettings.showWaterTracker,
                         onCheckedChange = {
                             onUpdateDiarySettings(diarySettings.copy(showWaterTracker = it))
+                        }
+                    )
+                    SettingsTogglePillRow(
+                        title = "Активность и тренировки",
+                        subtitle = "Учёт тренировок и сожжённых калорий в балансе дня",
+                        checked = diarySettings.showActivityTracker,
+                        onCheckedChange = {
+                            onUpdateDiarySettings(diarySettings.copy(showActivityTracker = it))
+                        }
+                    )
+                    SettingsTogglePillRow(
+                        title = "Заметки и самочувствие",
+                        subtitle = "Настроение, часы сна, энергия и комментарий к дню",
+                        checked = diarySettings.showDailyNote,
+                        onCheckedChange = {
+                            onUpdateDiarySettings(diarySettings.copy(showDailyNote = it))
                         }
                     )
                     SettingsTogglePillRow(

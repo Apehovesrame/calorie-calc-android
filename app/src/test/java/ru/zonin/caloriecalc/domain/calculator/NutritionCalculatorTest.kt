@@ -7,6 +7,7 @@ import ru.zonin.caloriecalc.domain.model.ActivityLevel
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
+import ru.zonin.caloriecalc.domain.model.WorkoutType
 import java.time.LocalDate
 
 /**
@@ -133,5 +134,46 @@ class NutritionCalculatorTest {
         assertEquals(800, distributed[MealType.LUNCH])
         assertEquals(400, distributed[MealType.DINNER])
         assertEquals(200, distributed[MealType.SNACK])
+    }
+
+    @Test
+    fun `activityCalories dailyNutritionScore streakDays and forecast compute accurately`() {
+        val burned = NutritionCalculator.calculateActivityCalories(WorkoutType.RUNNING, 30, 80.0)
+        assertEquals(340.0, burned, 0.5)
+
+        val perfectScore = NutritionCalculator.calculateDailyNutritionScore(
+            consumedCalories = 2000.0,
+            targetCalories = 2000,
+            burnedCalories = 0.0,
+            proteinG = 140.0,
+            proteinTargetG = 140,
+            fatG = 65.0,
+            fatTargetG = 65,
+            carbsG = 220.0,
+            carbsTargetG = 220,
+            fiberG = 30.0,
+            waterMl = 2000,
+            waterTargetMl = 2000,
+            hasEntries = true
+        )
+        assertEquals(100, perfectScore.score)
+        assertEquals("Отлично", perfectScore.label)
+
+        val today = LocalDate.of(2026, 11, 30)
+        val streak = NutritionCalculator.calculateStreakDays(
+            setOf(today.toString(), today.minusDays(1).toString(), today.minusDays(2).toString()),
+            today
+        )
+        assertEquals(3, streak)
+
+        val forecast = NutritionCalculator.calculateGoalForecast(
+            currentWeightKg = 80.0,
+            targetWeightKg = 75.0,
+            tdeeKcal = 2400,
+            loggedDayNetCalories = listOf(1700.0, 1800.0, 1750.0),
+            referenceDate = today
+        )
+        assertTrue((forecast.daysToGoal ?: 0) > 0)
+        assertTrue(forecast.forecastDateIso != null)
     }
 }

@@ -96,6 +96,36 @@ class CalorieCalcUiTest {
         // Добавляем воду
         composeRule.onNodeWithTag("water_add_250").performClick()
 
+        // Прокручиваем ниже, чтобы при возврате к Ужину его кнопка "+" была выше нижней FAB
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("meal_add_DINNER"))
+        composeRule.onNodeWithTag("meal_add_DINNER").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("add_food_tab_quick").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("add_food_tab_quick").performClick()
+        composeRule.onNodeWithTag("quick_cal_input").performScrollTo().performTextInput("450")
+        composeRule.onNodeWithTag("add_food_quick_submit").performScrollTo().performClick()
+
+        // Прокручиваем до конца ленты, чтобы кнопки активности и заметок не перекрывались FAB
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_add_activity_btn"))
+        composeRule.onNodeWithTag("diary_add_activity_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("activity_save_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("activity_save_btn").performClick()
+
+        // Записываем заметку о самочувствии
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_edit_note_btn"))
+        composeRule.onNodeWithTag("diary_edit_note_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("daily_note_text_input").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("daily_note_text_input").performTextInput("Good mood")
+        composeRule.onNodeWithTag("daily_note_save_btn").performClick()
+
         // Переходим в каталог и тестируем поиск + конструктор рецептов
         composeRule.onNodeWithTag("nav_catalog").performClick()
         composeRule.onNodeWithTag("catalog_product_search").performTextInput("Яблоко")

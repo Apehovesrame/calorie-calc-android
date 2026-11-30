@@ -100,7 +100,39 @@ enum class CategoryType {
  */
 enum class DiaryItemType {
     PRODUCT,
-    RECIPE
+    RECIPE,
+    QUICK
+}
+
+/**
+ * Виды физической активности и метаболический эквивалент (MET) для расчёта потраченных калорий.
+ */
+enum class WorkoutType(
+    val displayName: String,
+    val met: Double
+) {
+    WALKING("Ходьба", 3.8),
+    RUNNING("Бег", 8.5),
+    GYM("Силовая / Зал", 5.5),
+    CYCLING("Велосипед", 6.8),
+    SWIMMING("Плавание", 7.0),
+    CARDIO("Кардио / HIIT", 9.0),
+    YOGA("Йога / Растяжка", 3.0),
+    OTHER("Другая тренировка", 5.0)
+}
+
+/**
+ * Настроение и самочувствие в заметке к дню.
+ */
+enum class MoodLevel(
+    val displayName: String,
+    val emoji: String
+) {
+    GREAT("Отлично", "🤩"),
+    GOOD("Хорошее", "🙂"),
+    NEUTRAL("Обычное", "😐"),
+    TIRED("Устал", "😴"),
+    STRESSED("Стресс", "😣")
 }
 
 /**

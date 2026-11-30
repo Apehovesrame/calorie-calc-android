@@ -8,6 +8,7 @@ import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
+import ru.zonin.caloriecalc.domain.model.WorkoutType
 
 /**
  * Конвертеры перечислимых типов Kotlin для хранения в столбцах SQLite (Room).
@@ -33,4 +34,7 @@ class RoomConverters {
 
     @TypeConverter fun fromDiaryItemType(value: DiaryItemType): String = value.name
     @TypeConverter fun toDiaryItemType(value: String): DiaryItemType = DiaryItemType.valueOf(value)
+
+    @TypeConverter fun fromWorkoutType(value: WorkoutType): String = value.name
+    @TypeConverter fun toWorkoutType(value: String): WorkoutType = runCatching { WorkoutType.valueOf(value) }.getOrDefault(WorkoutType.OTHER)
 }

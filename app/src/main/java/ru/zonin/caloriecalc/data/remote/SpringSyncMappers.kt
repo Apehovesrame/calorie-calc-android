@@ -1,8 +1,10 @@
 package ru.zonin.caloriecalc.data.remote
 
 import com.google.gson.JsonParser
+import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
+import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
@@ -14,6 +16,7 @@ import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
+import ru.zonin.caloriecalc.domain.model.WorkoutType
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -145,7 +148,29 @@ object SpringSyncMappers {
         calories = calories,
         protein = protein,
         fat = fat,
-        carbs = carbs
+        carbs = carbs,
+        fiber = fiber
+    )
+
+    fun ActivityLogDto.toLocalEntity(localUserId: Long): ActivityLogEntity = ActivityLogEntity(
+        id = 0L,
+        userId = localUserId,
+        dateIso = dateIso,
+        timeHhMm = timeHhMm,
+        activityType = runCatching { WorkoutType.valueOf(activityType.uppercase()) }.getOrDefault(WorkoutType.OTHER),
+        title = title,
+        durationMin = durationMin,
+        caloriesBurned = caloriesBurned
+    )
+
+    fun DailyNoteDto.toLocalEntity(localUserId: Long): DailyNoteEntity = DailyNoteEntity(
+        id = 0L,
+        userId = localUserId,
+        dateIso = dateIso,
+        sleepHours = sleepHours,
+        energyLevel = energyLevel,
+        mood = mood,
+        noteText = noteText
     )
 
     fun WaterLogDto.toLocalEntity(localUserId: Long): WaterLogEntity = WaterLogEntity(

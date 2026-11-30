@@ -146,6 +146,7 @@ data class RecipeDto(
     val totalProtein: Double,
     val totalFat: Double,
     val totalCarbs: Double,
+    val totalFiber: Double = 0.0,
     val caloriesPerServing: Double = 0.0,
     val caloriesPer100g: Double = 0.0,
     val ingredients: List<RecipeIngredientDto> = emptyList()
@@ -175,7 +176,8 @@ data class DiaryEntryDto(
     val calories: Double,
     val protein: Double,
     val fat: Double,
-    val carbs: Double
+    val carbs: Double,
+    val fiber: Double = 0.0
 )
 
 /** Запрос создания записи дневника питания (`POST /api/diary`). */
@@ -186,7 +188,20 @@ data class CreateDiaryEntryRequestDto(
     val itemType: String,
     val productId: Long? = null,
     val recipeId: Long? = null,
-    val weightGrams: Double
+    val weightGrams: Double? = null,
+    val itemName: String? = null,
+    val calories: Double? = null,
+    val protein: Double? = null,
+    val fat: Double? = null,
+    val carbs: Double? = null,
+    val fiber: Double? = null
+)
+
+/** Запрос копирования дня или отдельного приёма пищи (`POST /api/diary/copy`). */
+data class CopyDiaryRequestDto(
+    val sourceDateIso: String,
+    val targetDateIso: String,
+    val mealType: String? = null
 )
 
 /** Запрос обновления массы порции записи дневника (`PATCH /api/diary/{id}`). */
@@ -202,7 +217,48 @@ data class DailySummaryDto(
     val totalFat: Double,
     val totalCarbs: Double,
     val totalWaterMl: Int,
-    val entriesCount: Int
+    val entriesCount: Int,
+    val totalFiber: Double = 0.0,
+    val burnedCalories: Double = 0.0
+)
+
+/** DTO тренировки / активности (`GET/POST /api/tracking/activities`). */
+data class ActivityLogDto(
+    val id: Long? = null,
+    val dateIso: String,
+    val timeHhMm: String,
+    val activityType: String,
+    val activityTypeName: String? = null,
+    val title: String,
+    val durationMin: Int,
+    val caloriesBurned: Double
+)
+
+data class CreateActivityRequestDto(
+    val dateIso: String,
+    val timeHhMm: String? = null,
+    val activityType: String,
+    val title: String? = null,
+    val durationMin: Int,
+    val caloriesOverride: Double? = null
+)
+
+/** DTO заметки за день (`GET/PUT /api/tracking/notes`). */
+data class DailyNoteDto(
+    val id: Long? = null,
+    val dateIso: String,
+    val sleepHours: Double? = null,
+    val energyLevel: Int? = null,
+    val mood: String? = null,
+    val noteText: String = ""
+)
+
+data class UpsertDailyNoteRequestDto(
+    val dateIso: String,
+    val sleepHours: Double? = null,
+    val energyLevel: Int? = null,
+    val mood: String? = null,
+    val noteText: String = ""
 )
 
 /** DTO записи трекера воды (`GET/POST /api/tracking/water`). */
@@ -381,6 +437,12 @@ interface SpringCalorieApi {
         @Body request: CreateDiaryEntryRequestDto
     ): Response<DiaryEntryDto>
 
+    @POST("api/diary/copy")
+    suspend fun copyDiaryEntries(
+        @Header("Authorization") bearerToken: String,
+        @Body request: CopyDiaryRequestDto
+    ): Response<List<DiaryEntryDto>>
+
     @PATCH("api/diary/{id}")
     suspend fun updateDiaryWeight(
         @Header("Authorization") bearerToken: String,
@@ -434,6 +496,36 @@ interface SpringCalorieApi {
         @Header("Authorization") bearerToken: String,
         @Path("id") id: Long
     ): Response<Unit>
+
+    @GET("api/tracking/activities")
+    suspend fun getActivities(
+        @Header("Authorization") bearerToken: String,
+        @Query("date") dateIso: String
+    ): Response<List<ActivityLogDto>>
+
+    @POST("api/tracking/activities")
+    suspend fun addActivity(
+        @Header("Authorization") bearerToken: String,
+        @Body request: CreateActivityRequestDto
+    ): Response<ActivityLogDto>
+
+    @DELETE("api/tracking/activities/{id}")
+    suspend fun deleteActivity(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long
+    ): Response<Unit>
+
+    @GET("api/tracking/notes")
+    suspend fun getDailyNote(
+        @Header("Authorization") bearerToken: String,
+        @Query("date") dateIso: String
+    ): Response<DailyNoteDto>
+
+    @PUT("api/tracking/notes")
+    suspend fun upsertDailyNote(
+        @Header("Authorization") bearerToken: String,
+        @Body request: UpsertDailyNoteRequestDto
+    ): Response<DailyNoteDto>
 
     @GET("api/reports/export")
     suspend fun exportReport(

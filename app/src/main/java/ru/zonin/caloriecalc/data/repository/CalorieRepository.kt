@@ -6,8 +6,10 @@ import ru.zonin.caloriecalc.data.export.ReportExporter
 import ru.zonin.caloriecalc.data.local.CalorieDatabase
 import ru.zonin.caloriecalc.data.local.PasswordHasher
 import ru.zonin.caloriecalc.data.local.SeedData
+import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
+import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DailyNutritionRow
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
@@ -36,6 +38,7 @@ import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
+import ru.zonin.caloriecalc.domain.model.WorkoutType
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -466,7 +469,8 @@ class CalorieRepository(
             totalCalories = nutrition.total.calories,
             totalProtein = nutrition.total.protein,
             totalFat = nutrition.total.fat,
-            totalCarbs = nutrition.total.carbs
+            totalCarbs = nutrition.total.carbs,
+            totalFiber = nutrition.total.fiber
         )
         val recipeId = recipeDao.insertRecipe(entity)
         recipeDao.deleteIngredientsForRecipe(recipeId)
@@ -539,7 +543,8 @@ class CalorieRepository(
                 calories = calc.calories,
                 protein = calc.protein,
                 fat = calc.fat,
-                carbs = calc.carbs
+                carbs = calc.carbs,
+                fiber = calc.fiber
             )
         )
         preferences.recordRecentIngredient(product.id)
@@ -570,10 +575,66 @@ class CalorieRepository(
                 calories = ((recipe.totalCalories * factor * 10.0).toInt() / 10.0),
                 protein = ((recipe.totalProtein * factor * 10.0).toInt() / 10.0),
                 fat = ((recipe.totalFat * factor * 10.0).toInt() / 10.0),
-                carbs = ((recipe.totalCarbs * factor * 10.0).toInt() / 10.0)
+                carbs = ((recipe.totalCarbs * factor * 10.0).toInt() / 10.0),
+                fiber = ((recipe.totalFiber * factor * 10.0).toInt() / 10.0)
             )
         )
         springSync.pushDiaryRecipeEntry(dateIso, timeHhMm, mealType, recipe.name, cleanWeight)
+    }
+
+    suspend fun addQuickCaloriesToDiary(
+        userId: Long,
+        dateIso: String,
+        mealType: MealType,
+        itemName: String,
+        calories: Double,
+        protein: Double,
+        fat: Double,
+        carbs: Double,
+        fiber: Double
+    ) {
+        val cleanTitle = itemName.trim().ifEmpty { "Быстрые калории" }
+        val cleanCal = ((calories.coerceIn(1.0, 5000.0) * 10.0).toInt() / 10.0)
+        val cleanP = ((protein.coerceAtLeast(0.0) * 10.0).toInt() / 10.0)
+        val cleanF = ((fat.coerceAtLeast(0.0) * 10.0).toInt() / 10.0)
+        val cleanC = ((carbs.coerceAtLeast(0.0) * 10.0).toInt() / 10.0)
+        val cleanFiber = ((fiber.coerceAtLeast(0.0) * 10.0).toInt() / 10.0)
+        val timeHhMm = LocalTime.now().format(timeFormatter)
+        diaryDao.insertEntry(
+            DiaryEntryEntity(
+                userId = userId,
+                dateIso = dateIso,
+                timeHhMm = timeHhMm,
+                mealType = mealType,
+                itemType = DiaryItemType.QUICK,
+                itemName = cleanTitle,
+                weightGrams = 100.0,
+                calories = cleanCal,
+                protein = cleanP,
+                fat = cleanF,
+                carbs = cleanC,
+                fiber = cleanFiber
+            )
+        )
+        springSync.pushDiaryQuickCalories(dateIso, timeHhMm, mealType, cleanTitle, cleanCal, cleanP, cleanF, cleanC, cleanFiber)
+    }
+
+    suspend fun copyDiaryEntries(
+        userId: Long,
+        sourceDateIso: String,
+        targetDateIso: String,
+        mealType: MealType?
+    ): Int {
+        if (sourceDateIso == targetDateIso) return 0
+        val source = diaryDao.getEntriesForDate(userId, sourceDateIso)
+            .filter { mealType == null || it.mealType == mealType }
+        if (source.isEmpty()) return 0
+        val clones = source.map { src ->
+            src.copy(id = 0L, dateIso = targetDateIso)
+        }
+        diaryDao.insertEntries(clones)
+        springSync.pushCopyDiary(sourceDateIso, targetDateIso, mealType)
+        return clones.size
     }
 
     suspend fun updateDiaryEntryWeight(entry: DiaryEntryEntity, newWeightGrams: Double) {
@@ -586,7 +647,8 @@ class CalorieRepository(
                 calories = ((entry.calories * factor * 10.0).toInt() / 10.0),
                 protein = ((entry.protein * factor * 10.0).toInt() / 10.0),
                 fat = ((entry.fat * factor * 10.0).toInt() / 10.0),
-                carbs = ((entry.carbs * factor * 10.0).toInt() / 10.0)
+                carbs = ((entry.carbs * factor * 10.0).toInt() / 10.0),
+                fiber = ((entry.fiber * factor * 10.0).toInt() / 10.0)
             )
         )
         springSync.pushUpdateDiaryWeight(entry, cleanWeight)
@@ -675,6 +737,76 @@ class CalorieRepository(
         if (existing != null) {
             springSync.pushDeleteMeasurement(existing)
         }
+    }
+
+    // --- Активность и заметки к дню ---
+
+    fun observeActivitiesForDate(userId: Long, dateIso: String): Flow<List<ActivityLogEntity>> =
+        trackingDao.observeActivitiesForDate(userId, dateIso)
+
+    fun observeActivitiesInRange(
+        userId: Long,
+        startDateIso: String,
+        endDateIso: String
+    ): Flow<List<ActivityLogEntity>> =
+        trackingDao.observeActivitiesInRange(userId, startDateIso, endDateIso)
+
+    suspend fun addActivity(
+        userId: Long,
+        dateIso: String,
+        workoutType: WorkoutType,
+        title: String?,
+        durationMin: Int,
+        caloriesOverride: Double? = null
+    ) {
+        val weightKg = userDao.findById(userId)?.weightKg ?: 70.0
+        val cleanMin = durationMin.coerceIn(1, 600)
+        val burned = (caloriesOverride?.takeIf { it > 0.0 })
+            ?: NutritionCalculator.calculateActivityCalories(workoutType, cleanMin, weightKg)
+        val entity = ActivityLogEntity(
+            userId = userId,
+            dateIso = dateIso,
+            timeHhMm = LocalTime.now().format(timeFormatter),
+            activityType = workoutType,
+            title = title?.trim()?.ifEmpty { null } ?: workoutType.displayName,
+            durationMin = cleanMin,
+            caloriesBurned = burned
+        )
+        trackingDao.insertActivity(entity)
+        springSync.pushAddActivity(entity)
+    }
+
+    suspend fun deleteActivity(id: Long) {
+        val existing = trackingDao.getActivityById(id)
+        trackingDao.deleteActivityById(id)
+        if (existing != null) {
+            springSync.pushDeleteActivity(existing)
+        }
+    }
+
+    fun observeDailyNoteForDate(userId: Long, dateIso: String): Flow<DailyNoteEntity?> =
+        trackingDao.observeDailyNoteForDate(userId, dateIso)
+
+    suspend fun upsertDailyNote(
+        userId: Long,
+        dateIso: String,
+        sleepHours: Double?,
+        energyLevel: Int?,
+        mood: String?,
+        noteText: String
+    ) {
+        val existing = trackingDao.getDailyNoteForDate(userId, dateIso)
+        val entity = DailyNoteEntity(
+            id = existing?.id ?: 0L,
+            userId = userId,
+            dateIso = dateIso,
+            sleepHours = sleepHours,
+            energyLevel = energyLevel,
+            mood = mood?.trim()?.ifEmpty { null },
+            noteText = noteText.trim()
+        )
+        trackingDao.upsertDailyNote(entity)
+        springSync.pushDailyNote(entity)
     }
 
     // --- Отчёты PDF/CSV/Excel и e-mail уведомления ---

@@ -264,6 +264,22 @@ fun CalorieCalcApp(
                                     onAddRecipeToMeal = { meal, rec, grams ->
                                         diaryViewModel.addRecipeToMeal(meal, rec, grams)
                                     },
+                                    onAddQuickCalories = { meal, name, cal, p, f, c, fib ->
+                                        diaryViewModel.addQuickCaloriesToMeal(meal, name, cal, p, f, c, fib)
+                                    },
+                                    onCopyFromYesterday = { meal ->
+                                        diaryViewModel.copyFromPreviousDay(meal)
+                                    },
+                                    onCopyToDate = { targetDate, meal ->
+                                        diaryViewModel.copyCurrentToDate(targetDate, meal)
+                                    },
+                                    onAddActivity = { type, title, min ->
+                                        diaryViewModel.addActivity(type, title, min)
+                                    },
+                                    onDeleteActivity = { diaryViewModel.deleteActivity(it) },
+                                    onSaveDailyNote = { sleep, energy, mood, text ->
+                                        diaryViewModel.saveDailyNote(sleep, energy, mood, text)
+                                    },
                                     onUpdateEntryWeight = { entry, grams ->
                                         diaryViewModel.updateEntryWeight(entry, grams)
                                     },

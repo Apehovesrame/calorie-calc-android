@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import ru.zonin.caloriecalc.data.local.converter.RoomConverters
 import ru.zonin.caloriecalc.data.local.dao.AdminSqlDao
 import ru.zonin.caloriecalc.data.local.dao.CategoryDao
@@ -13,8 +15,10 @@ import ru.zonin.caloriecalc.data.local.dao.HealthTrackingDao
 import ru.zonin.caloriecalc.data.local.dao.ProductDao
 import ru.zonin.caloriecalc.data.local.dao.RecipeDao
 import ru.zonin.caloriecalc.data.local.dao.UserDao
+import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
+import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
@@ -37,9 +41,11 @@ import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
         RecipeIngredientEntity::class,
         DiaryEntryEntity::class,
         WaterLogEntity::class,
-        BodyMeasurementEntity::class
+        BodyMeasurementEntity::class,
+        ActivityLogEntity::class,
+        DailyNoteEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -56,6 +62,44 @@ abstract class CalorieDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: CalorieDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE recipes ADD COLUMN total_fiber REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE diary_entries ADD COLUMN fiber REAL NOT NULL DEFAULT 0.0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS activity_logs (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        date_iso TEXT NOT NULL,
+                        time_hh_mm TEXT NOT NULL,
+                        activity_type TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        duration_min INTEGER NOT NULL,
+                        calories_burned REAL NOT NULL,
+                        FOREIGN KEY(user_id) REFERENCES users(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_activity_logs_user_id_date_iso ON activity_logs(user_id, date_iso)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS daily_notes (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        date_iso TEXT NOT NULL,
+                        sleep_hours REAL,
+                        energy_level INTEGER,
+                        mood TEXT,
+                        note_text TEXT NOT NULL,
+                        FOREIGN KEY(user_id) REFERENCES users(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_daily_notes_user_id_date_iso ON daily_notes(user_id, date_iso)")
+            }
+        }
+
         /** Возвращает потокобезопасный синглтон базы данных. */
         fun getInstance(context: Context): CalorieDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -63,7 +107,10 @@ abstract class CalorieDatabase : RoomDatabase() {
                     context.applicationContext,
                     CalorieDatabase::class.java,
                     "calorie_calc.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }
