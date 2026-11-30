@@ -96,16 +96,38 @@ class CalorieCalcUiTest {
         // Добавляем воду
         composeRule.onNodeWithTag("water_add_250").performClick()
 
-        // Прокручиваем ниже, чтобы при возврате к Ужину его кнопка "+" была выше нижней FAB
+        // Прокручиваем ниже, чтобы при возврате к Ужину карточка была выше нижней FAB, и открываем карточку
         composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("meal_add_DINNER"))
-        composeRule.onNodeWithTag("meal_add_DINNER").performClick()
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("meal_card_DINNER"))
+        composeRule.onNodeWithTag("meal_card_DINNER").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("add_food_tab_quick").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("add_food_tab_quick").performClick()
         composeRule.onNodeWithTag("quick_cal_input").performScrollTo().performTextInput("450")
         composeRule.onNodeWithTag("add_food_quick_submit").performScrollTo().performClick()
+
+        // Открываем заполненную карточку Ужина -> нажимаем «⋮» -> Копировать -> подтверждаем на календаре
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("meal_card_DINNER").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("meal_card_DINNER").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("meal_detail_more_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("meal_detail_more_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("meal_detail_copy_action").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("meal_detail_copy_action").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("copy_calendar_confirm_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("copy_calendar_confirm_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("meal_detail_close_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("meal_detail_close_btn").performClick()
 
         // Прокручиваем до конца ленты, чтобы кнопки активности и заметок не перекрывались FAB
         composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))

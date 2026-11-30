@@ -267,11 +267,8 @@ fun CalorieCalcApp(
                                     onAddQuickCalories = { meal, name, cal, p, f, c, fib ->
                                         diaryViewModel.addQuickCaloriesToMeal(meal, name, cal, p, f, c, fib)
                                     },
-                                    onCopyFromYesterday = { meal ->
-                                        diaryViewModel.copyFromPreviousDay(meal)
-                                    },
-                                    onCopyToDate = { targetDate, meal ->
-                                        diaryViewModel.copyCurrentToDate(targetDate, meal)
+                                    onCopyMealOrEntryToTargets = { sourceMeal, targetMeal, dates, entry, deleteSrc ->
+                                        diaryViewModel.copyMealOrEntryToTargets(sourceMeal, targetMeal, dates, entry, deleteSrc)
                                     },
                                     onAddActivity = { type, title, min ->
                                         diaryViewModel.addActivity(type, title, min)

@@ -1,11 +1,15 @@
 package ru.zonin.caloriecalc.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,50 +18,72 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Mood
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
+import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
+import ru.zonin.caloriecalc.domain.calculator.DailyNutritionScore
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
+import ru.zonin.caloriecalc.domain.model.DiaryItemType
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.MoodLevel
 import ru.zonin.caloriecalc.domain.model.WorkoutType
+import ru.zonin.caloriecalc.ui.components.MacroPill
 import ru.zonin.caloriecalc.ui.theme.LocalNutritionColors
+import ru.zonin.caloriecalc.ui.viewmodel.MealSectionUi
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -411,91 +437,502 @@ fun DailyNoteDialog(
 }
 
 /**
- * Диалог копирования рациона (весь день или выбранный приём пищи) со вчера либо на указанную дату.
+ * Диалог с подробной расшифровкой «Индекса питания дня» (0–100).
  */
 @Composable
-fun CopyRationDialog(
-    selectedDate: LocalDate,
-    targetMeal: MealType?,
-    onCopyYesterday: () -> Unit,
-    onCopyToDate: (LocalDate) -> Unit,
+fun NutritionScoreDetailDialog(
+    score: DailyNutritionScore,
     onDismiss: () -> Unit
 ) {
-    val formatter = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru"))
-    var targetDateOffset by rememberSaveable { mutableStateOf(1L) }
-    val targetDate = selectedDate.plusDays(targetDateOffset)
-    val scopeTitle = targetMeal?.displayName ?: "Весь рацион дня"
+    val colors = LocalNutritionColors.current
+    val items = listOf(
+        Triple("Калории (±10% от нормы)", score.calorieScore, 40 to colors.positive),
+        Triple("БЖУ (белки, жиры, углеводы)", score.macroScore, 30 to colors.fat),
+        Triple("Водный баланс", score.waterScore, 15 to colors.water),
+        Triple("Клетчатка (норма 30 г)", score.fiberScore, 15 to MaterialTheme.colorScheme.primary)
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Копировать: $scopeTitle", style = MaterialTheme.typography.titleLarge)
+        title = { Text("Индекс питания дня", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "${score.score} / 100 — ${score.label}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Итоговый балл показывает, насколько близко рацион, вода и клетчатка за день подошли к вашим суточным нормам.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                items.forEach { (title, value, pair) ->
+                    val (maxVal, barColor) = pair
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text("$value / $maxVal", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                        LinearProgressIndicator(
+                            progress = { (value.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                            color = barColor
+                        )
+                    }
+                }
+                Text(
+                    text = "Шкала: 85–100 Отлично • 65–84 Хорошо • 40–64 Удовлетворительно • 0–39 Нужно скорректировать.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalButton(
-                    onClick = onCopyYesterday,
+        confirmButton = {
+            Button(onClick = onDismiss) { Text("Понятно") }
+        }
+    )
+}
+
+/**
+ * Модальная карточка конкретного приёма пищи («Завтрак», «Обед», «Ужин», «Перекус»)
+ * со сводкой БЖУ, списком «Добавлено», меню `⋮` на приём и каждую запись, и кнопкой «Добавить еду».
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MealDetailModalSheet(
+    section: MealSectionUi,
+    dateLabel: String,
+    onAddFoodClick: () -> Unit,
+    onCopyMealClick: () -> Unit,
+    onCopyEntryClick: (DiaryEntryEntity) -> Unit,
+    onMoveEntryClick: (DiaryEntryEntity) -> Unit,
+    onEditEntry: (DiaryEntryEntity) -> Unit,
+    onDeleteEntry: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = LocalNutritionColors.current
+    var showMealMenu by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("meal_detail_close_btn")
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    Text(section.mealType.displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(dateLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Box {
+                    IconButton(
+                        onClick = { showMealMenu = true },
+                        modifier = Modifier.testTag("meal_detail_more_btn")
+                    ) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "Действия с приёмом пищи")
+                    }
+                    DropdownMenu(
+                        expanded = showMealMenu,
+                        onDismissRequest = { showMealMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Скопировать приём пищи") },
+                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                            onClick = {
+                                showMealMenu = false
+                                onCopyMealClick()
+                            },
+                            modifier = Modifier.testTag("meal_detail_copy_action")
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Добавить еду") },
+                            leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                            onClick = {
+                                showMealMenu = false
+                                onAddFoodClick()
+                            }
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val eaten = section.consumedSummary.calories.roundToInt()
+                    val target = section.targetCalories.coerceAtLeast(1)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text("$eaten ккал", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("из $target ккал", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    LinearProgressIndicator(
+                        progress = { (eaten.toFloat() / target.toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        MacroPill("Белки", "${section.consumedSummary.protein} г", colors.protein)
+                        MacroPill("Жиры", "${section.consumedSummary.fat} г", colors.fat)
+                        MacroPill("Углеводы", "${section.consumedSummary.carbs} г", colors.carbs)
+                    }
+                    val totalWeight = section.entries.filter { it.itemType != DiaryItemType.QUICK }.sumOf { it.weightGrams }.roundToInt()
+                    val fiberText = if (section.consumedSummary.fiber > 0.0) " • Клетчатка: ${section.consumedSummary.fiber} г" else ""
+                    Text(
+                        text = "Общий вес: $totalWeight г$fiberText",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (section.entries.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Добавлено", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = section.entries.last().timeHhMm,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("copy_from_yesterday_confirm"),
-                    shape = RoundedCornerShape(12.dp)
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Скопировать со вчера в ${selectedDate.format(formatter)}")
+                    section.entries.forEach { entry ->
+                        var entryMenuOpen by remember { mutableStateOf(false) }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(entry.itemName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = if (entry.itemType == DiaryItemType.QUICK) {
+                                            "${entry.calories.roundToInt()} ккал • Быстрая запись"
+                                        } else {
+                                            "${entry.calories.roundToInt()} ккал • ${entry.weightGrams.roundToInt()} г"
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        MacroPill("Б", "${entry.protein}", colors.protein)
+                                        MacroPill("Ж", "${entry.fat}", colors.fat)
+                                        MacroPill("У", "${entry.carbs}", colors.carbs)
+                                    }
+                                }
+                                Box {
+                                    IconButton(onClick = { entryMenuOpen = true }) {
+                                        Icon(Icons.Rounded.MoreVert, contentDescription = "Действия с блюдом")
+                                    }
+                                    DropdownMenu(
+                                        expanded = entryMenuOpen,
+                                        onDismissRequest = { entryMenuOpen = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Скопировать") },
+                                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                                            onClick = {
+                                                entryMenuOpen = false
+                                                onCopyEntryClick(entry)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Перенести") },
+                                            leadingIcon = { Icon(Icons.Rounded.SwapHoriz, contentDescription = null) },
+                                            onClick = {
+                                                entryMenuOpen = false
+                                                onMoveEntryClick(entry)
+                                            }
+                                        )
+                                        if (entry.itemType != DiaryItemType.QUICK) {
+                                            DropdownMenuItem(
+                                                text = { Text("Изменить массу") },
+                                                leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                                                onClick = {
+                                                    entryMenuOpen = false
+                                                    onEditEntry(entry)
+                                                }
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = { Text("Удалить из списка", color = MaterialTheme.colorScheme.error) },
+                                            leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                            onClick = {
+                                                entryMenuOpen = false
+                                                onDeleteEntry(entry.id)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
+            }
 
-                HorizontalDivider()
+            Button(
+                onClick = onAddFoodClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("meal_detail_add_food_btn"),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("Добавить еду", modifier = Modifier.padding(vertical = 4.dp))
+            }
+        }
+    }
+}
 
+/**
+ * Панель копирования или переноса приёма пищи / отдельного блюда
+ * с выбором целевого приёма пищи (Завтрак/Обед/Ужин/Перекус) и мультивыбором дат на календаре.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CopyMealCalendarSheet(
+    selectedDate: LocalDate,
+    initialMeal: MealType,
+    itemTitle: String?,
+    isMoveMode: Boolean,
+    onConfirm: (targetMeal: MealType, targetDates: List<LocalDate>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var targetMeal by rememberSaveable { mutableStateOf(initialMeal) }
+    var showMealDropdown by remember { mutableStateOf(false) }
+    var currentMonth by remember { mutableStateOf(YearMonth.from(selectedDate)) }
+    val defaultDate = if (isMoveMode) selectedDate else selectedDate.plusDays(1)
+    var selectedDates by remember { mutableStateOf(setOf(defaultDate)) }
+
+    val monthNamesUpper = listOf(
+        "ЯНВАРЬ", "ФЕВРАЛЬ", "МАРТ", "АПРЕЛЬ", "МАЙ", "ИЮНЬ",
+        "ИЮЛЬ", "АВГУСТ", "СЕНТЯБРЬ", "ОКТЯБРЬ", "НОЯБРЬ", "ДЕКАБРЬ"
+    )
+    val weekdays = listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС")
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = "Или скопировать текущий (${selectedDate.format(formatter)}) на другую дату:",
+                    text = when {
+                        isMoveMode -> "Перенести запись"
+                        !itemTitle.isNullOrBlank() -> "Скопировать: $itemTitle"
+                        else -> "Скопировать приём пищи"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
+                }
+            }
+
+            Box {
+                FilledTonalButton(
+                    onClick = { showMealDropdown = true },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("copy_target_meal_btn")
+                ) {
+                    Text(targetMeal.displayName)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                }
+                DropdownMenu(
+                    expanded = showMealDropdown,
+                    onDismissRequest = { showMealDropdown = false }
+                ) {
+                    MealType.entries.forEach { meal ->
+                        DropdownMenuItem(
+                            text = { Text(meal.displayName) },
+                            onClick = {
+                                targetMeal = meal
+                                showMealDropdown = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (isMoveMode) "Выберите дату" else "Выберите дни", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (isMoveMode) "Запись будет перемещена в выбранный день и приём пищи" else "Можно выбрать несколько дат",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf(1L to "+1 день", 2L to "+2 дня", 3L to "+3 дня").forEach { (off, label) ->
-                        FilterChip(
-                            selected = targetDateOffset == off,
-                            onClick = { targetDateOffset = off },
-                            label = { Text(label) }
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            }
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Целевая дата:", style = MaterialTheme.typography.bodyMedium)
+                        IconButton(onClick = { currentMonth = currentMonth.minusMonths(1) }) {
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий месяц")
+                        }
                         Text(
-                            text = targetDate.format(formatter),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "${monthNamesUpper[currentMonth.monthValue - 1]}, ${currentMonth.year}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
                         )
+                        IconButton(onClick = { currentMonth = currentMonth.plusMonths(1) }) {
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Следующий месяц")
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        weekdays.forEach { dayName ->
+                            Text(
+                                text = dayName,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    val firstOfMonth = currentMonth.atDay(1)
+                    val leadingEmpty = (firstOfMonth.dayOfWeek.value - 1).coerceIn(0, 6)
+                    val daysInMonth = currentMonth.lengthOfMonth()
+                    val cells: List<LocalDate?> = List(leadingEmpty) { null } + (1..daysInMonth).map { currentMonth.atDay(it) }
+                    val today = LocalDate.now()
+
+                    cells.chunked(7).forEach { week ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            for (i in 0 until 7) {
+                                val cellDate = week.getOrNull(i)
+                                if (cellDate == null) {
+                                    Spacer(modifier = Modifier.weight(1f).height(40.dp))
+                                } else {
+                                    val isSel = cellDate in selectedDates
+                                    val isToday = cellDate == today
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(40.dp)
+                                            .clip(CircleShape)
+                                            .then(
+                                                if (isSel) Modifier.background(MaterialTheme.colorScheme.primary)
+                                                else Modifier
+                                            )
+                                            .clickable {
+                                                selectedDates = if (isMoveMode) {
+                                                    setOf(cellDate)
+                                                } else if (cellDate in selectedDates) {
+                                                    selectedDates - cellDate
+                                                } else {
+                                                    selectedDates + cellDate
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = cellDate.dayOfMonth.toString(),
+                                            fontWeight = if (isSel || isToday) FontWeight.Bold else FontWeight.Medium,
+                                            color = when {
+                                                isSel -> MaterialTheme.colorScheme.onPrimary
+                                                isToday -> MaterialTheme.colorScheme.primary
+                                                else -> MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-                Button(
-                    onClick = { onCopyToDate(targetDate) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Скопировать на ${targetDate.format(formatter)}")
-                }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Закрыть") }
+
+            Button(
+                onClick = { onConfirm(targetMeal, selectedDates.sorted()) },
+                enabled = selectedDates.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("copy_calendar_confirm_btn"),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                val base = if (isMoveMode) "Перенести" else "Скопировать"
+                val suffix = if (!isMoveMode && selectedDates.size > 1) " (${selectedDates.size} дн.)" else ""
+                Text("$base$suffix", modifier = Modifier.padding(vertical = 4.dp))
+            }
         }
-    )
+    }
 }

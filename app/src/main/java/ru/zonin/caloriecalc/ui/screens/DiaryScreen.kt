@@ -1,6 +1,5 @@
 package ru.zonin.caloriecalc.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,12 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BakeryDining
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DinnerDining
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LunchDining
@@ -62,7 +58,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -75,6 +70,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
@@ -86,13 +82,11 @@ import ru.zonin.caloriecalc.data.local.entity.RecipeWithCategory
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
-import ru.zonin.caloriecalc.domain.model.DiaryItemType
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.WorkoutType
 import ru.zonin.caloriecalc.domain.validation.InputValidators
 import ru.zonin.caloriecalc.ui.components.CalorieArcGauge
-import ru.zonin.caloriecalc.ui.components.MacroPill
 import ru.zonin.caloriecalc.ui.components.MacroProgressBar
 import ru.zonin.caloriecalc.ui.theme.LocalNutritionColors
 import ru.zonin.caloriecalc.ui.viewmodel.DiaryUiState
@@ -130,8 +124,7 @@ fun DiaryScreen(
     onAddProductToMeal: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipeToMeal: (MealType, RecipeEntity, Double) -> Unit,
     onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double) -> Unit = { _, _, _, _, _, _, _ -> },
-    onCopyFromYesterday: (MealType?) -> Unit = {},
-    onCopyToDate: (LocalDate, MealType?) -> Unit = { _, _ -> },
+    onCopyMealOrEntryToTargets: (MealType?, MealType, List<LocalDate>, DiaryEntryEntity?, Boolean) -> Unit = { _, _, _, _, _ -> },
     onAddActivity: (WorkoutType, String?, Int) -> Unit = { _, _, _ -> },
     onDeleteActivity: (Long) -> Unit = {},
     onSaveDailyNote: (Double?, Int?, String?, String) -> Unit = { _, _, _, _ -> },
@@ -146,22 +139,17 @@ fun DiaryScreen(
 ) {
     val colors = LocalNutritionColors.current
     var pickerMeal by remember { mutableStateOf<MealType?>(null) }
+    var detailMeal by remember { mutableStateOf<MealType?>(null) }
     var showQuickAddSheet by remember { mutableStateOf(false) }
     var showWeightQuickDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<DiaryEntryEntity?>(null) }
     var showDiarySettingsDialog by rememberSaveable { mutableStateOf(false) }
     var showAddActivityDialog by rememberSaveable { mutableStateOf(false) }
     var showDailyNoteDialog by rememberSaveable { mutableStateOf(false) }
-    var showCopyDialog by rememberSaveable { mutableStateOf(false) }
-    var copyMealScope by remember { mutableStateOf<MealType?>(null) }
-    val expandedMeals = remember {
-        mutableStateMapOf(
-            MealType.BREAKFAST to true,
-            MealType.LUNCH to true,
-            MealType.DINNER to true,
-            MealType.SNACK to true
-        )
-    }
+    var showScoreDialog by rememberSaveable { mutableStateOf(false) }
+    var copySourceMeal by remember { mutableStateOf<MealType?>(null) }
+    var copySingleEntry by remember { mutableStateOf<DiaryEntryEntity?>(null) }
+    var copyIsMove by rememberSaveable { mutableStateOf(false) }
 
     val dateFormatter = remember { DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru")) }
     val selectedDate = diaryState.selectedDate
@@ -280,6 +268,7 @@ fun DiaryScreen(
                                 diaryState = diaryState,
                                 showFiberBar = diarySettings.showFiberBar,
                                 showInsightsBar = diarySettings.showInsightsBar,
+                                onScoreClick = { showScoreDialog = true },
                                 modifier = Modifier.weight(1.3f)
                             )
                             WaterTrackerCard(
@@ -299,7 +288,8 @@ fun DiaryScreen(
                                     user = user,
                                     diaryState = diaryState,
                                     showFiberBar = diarySettings.showFiberBar,
-                                    showInsightsBar = diarySettings.showInsightsBar
+                                    showInsightsBar = diarySettings.showInsightsBar,
+                                    onScoreClick = { showScoreDialog = true }
                                 )
                             }
                             if (diarySettings.showWaterTracker) {
@@ -317,61 +307,42 @@ fun DiaryScreen(
                 }
             }
 
-            // Заголовок приёмов пищи с быстрым копированием рациона
+            // Заголовок приёмов пищи
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Приёмы пищи",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(
-                            onClick = { onCopyFromYesterday(null) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                            modifier = Modifier.testTag("diary_copy_yesterday_btn")
-                        ) {
-                            Text("Со вчера")
-                        }
-                        TextButton(
-                            onClick = {
-                                copyMealScope = null
-                                showCopyDialog = true
-                            },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                            modifier = Modifier.testTag("diary_copy_date_btn")
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("На дату")
-                        }
-                    }
-                }
+                Text(
+                    text = "Приёмы пищи",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
 
-            // Карточки приёмов пищи (учитывают фильтр видимых приёмов из настроек)
+            // Компактная сетка 2x2 карточек приёмов пищи (детали и копирование открываются по нажатию на карточку)
             val displayedMeals = diaryState.meals.filter {
                 it.mealType in diarySettings.visibleMeals || it.entries.isNotEmpty()
             }
-            items(displayedMeals, key = { it.mealType.name }) { mealSection ->
-                val isExpanded = expandedMeals[mealSection.mealType] ?: true
-                MealSectionCard(
-                    section = mealSection,
-                    expanded = isExpanded,
-                    onToggleExpand = { expandedMeals[mealSection.mealType] = !isExpanded },
-                    onAddClick = { pickerMeal = mealSection.mealType },
-                    onCopyClick = {
-                        copyMealScope = mealSection.mealType
-                        showCopyDialog = true
-                    },
-                    onEditEntry = { editingEntry = it },
-                    onDeleteEntry = onDeleteEntry
-                )
+            items(displayedMeals.chunked(2)) { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { mealSection ->
+                        CompactMealCard(
+                            section = mealSection,
+                            onClick = {
+                                if (mealSection.entries.isEmpty()) {
+                                    pickerMeal = mealSection.mealType
+                                } else {
+                                    detailMeal = mealSection.mealType
+                                }
+                            },
+                            onAddClick = { pickerMeal = mealSection.mealType },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
 
             if (diarySettings.showActivityTracker) {
@@ -555,19 +526,62 @@ fun DiaryScreen(
         )
     }
 
-    if (showCopyDialog) {
-        CopyRationDialog(
+    if (showScoreDialog) {
+        NutritionScoreDetailDialog(
+            score = diaryState.nutritionScore,
+            onDismiss = { showScoreDialog = false }
+        )
+    }
+
+    detailMeal?.let { mType ->
+        val section = diaryState.meals.firstOrNull { it.mealType == mType }
+        if (section != null) {
+            MealDetailModalSheet(
+                section = section,
+                dateLabel = dateLabel,
+                onAddFoodClick = {
+                    detailMeal = null
+                    pickerMeal = mType
+                },
+                onCopyMealClick = {
+                    copySingleEntry = null
+                    copyIsMove = false
+                    copySourceMeal = mType
+                },
+                onCopyEntryClick = { entry ->
+                    copySingleEntry = entry
+                    copyIsMove = false
+                    copySourceMeal = mType
+                },
+                onMoveEntryClick = { entry ->
+                    copySingleEntry = entry
+                    copyIsMove = true
+                    copySourceMeal = mType
+                },
+                onEditEntry = { editingEntry = it },
+                onDeleteEntry = onDeleteEntry,
+                onDismiss = { detailMeal = null }
+            )
+        }
+    }
+
+    copySourceMeal?.let { srcMeal ->
+        CopyMealCalendarSheet(
             selectedDate = selectedDate,
-            targetMeal = copyMealScope,
-            onCopyYesterday = {
-                onCopyFromYesterday(copyMealScope)
-                showCopyDialog = false
+            initialMeal = srcMeal,
+            itemTitle = copySingleEntry?.itemName,
+            isMoveMode = copyIsMove,
+            onConfirm = { targetMeal, targetDates ->
+                onCopyMealOrEntryToTargets(srcMeal, targetMeal, targetDates, copySingleEntry, copyIsMove)
+                copySourceMeal = null
+                copySingleEntry = null
+                copyIsMove = false
             },
-            onCopyToDate = { targetDate ->
-                onCopyToDate(targetDate, copyMealScope)
-                showCopyDialog = false
-            },
-            onDismiss = { showCopyDialog = false }
+            onDismiss = {
+                copySourceMeal = null
+                copySingleEntry = null
+                copyIsMove = false
+            }
         )
     }
 
@@ -656,12 +670,14 @@ private fun WeekDateStrip(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NutritionDashboardCard(
     user: UserEntity,
     diaryState: DiaryUiState,
     showFiberBar: Boolean = true,
     showInsightsBar: Boolean = true,
+    onScoreClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNutritionColors.current
@@ -743,10 +759,10 @@ private fun NutritionDashboardCard(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "🔥 Серия: ${diaryState.streakDays} дн.",
@@ -756,10 +772,15 @@ private fun NutritionDashboardCard(
                             )
                             val score = diaryState.nutritionScore
                             Text(
-                                text = if (score.score > 0) "Индекс дня: ${score.score}/100 • ${score.label}" else "Индекс дня: —",
+                                text = if (score.score > 0) "Индекс дня: ${score.score}/100 • ${score.label} ⓘ" else "Индекс дня: — ⓘ",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onScoreClick() }
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                                    .testTag("diary_score_badge")
                             )
                         }
                         if (diaryState.goalForecast.summary.isNotBlank()) {
@@ -1010,14 +1031,11 @@ private fun EditWaterDialog(
 }
 
 @Composable
-private fun MealSectionCard(
+private fun CompactMealCard(
     section: MealSectionUi,
-    expanded: Boolean,
-    onToggleExpand: () -> Unit,
+    onClick: () -> Unit,
     onAddClick: () -> Unit,
-    onCopyClick: () -> Unit,
-    onEditEntry: (DiaryEntryEntity) -> Unit,
-    onDeleteEntry: (Long) -> Unit
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalNutritionColors.current
     val mealIcon = when (section.mealType) {
@@ -1028,129 +1046,92 @@ private fun MealSectionCard(
     }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, colors.cardBorder, RoundedCornerShape(18.dp)),
+        modifier = modifier
+            .border(1.dp, colors.cardBorder, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .testTag("meal_card_${section.mealType.name}"),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggleExpand() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Text(
+                    text = section.mealType.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
-                ) {
-                    Box(
+                )
+                if (section.entries.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = section.entries.last().timeHhMm,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                } else {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(30.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
+                            .clickable { onAddClick() }
+                            .testTag("meal_add_${section.mealType.name}")
                     ) {
-                        Icon(mealIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                    Column {
-                        Text(section.mealType.displayName, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = "${section.consumedSummary.calories.roundToInt()} / ${section.targetCalories} ккал",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onCopyClick,
-                        modifier = Modifier.testTag("meal_copy_${section.mealType.name}")
-                    ) {
-                        Icon(
-                            Icons.Rounded.ContentCopy,
-                            contentDescription = "Копировать ${section.mealType.displayName}",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onAddClick,
-                        modifier = Modifier.testTag("meal_add_${section.mealType.name}")
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Добавить в ${section.mealType.displayName}", tint = MaterialTheme.colorScheme.primary)
-                    }
-                    Icon(
-                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier.padding(top = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (section.entries.isEmpty()) {
-                        Text(
-                            text = "Пока ничего не добавлено — нажмите «+»",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        section.entries.forEach { entry ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = entry.itemName,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                        Text(
-                                            text = if (entry.itemType == DiaryItemType.QUICK) {
-                                                "${entry.calories.roundToInt()} ккал • Быстрая запись • ${entry.timeHhMm}"
-                                            } else {
-                                                "${entry.calories.roundToInt()} ккал • ${entry.weightGrams.roundToInt()} г • ${entry.timeHhMm}"
-                                            },
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            MacroPill("Б", "${entry.protein}", colors.protein)
-                                            MacroPill("Ж", "${entry.fat}", colors.fat)
-                                            MacroPill("У", "${entry.carbs}", colors.carbs)
-                                        }
-                                    }
-                                    Row {
-                                        if (entry.itemType != DiaryItemType.QUICK) {
-                                            IconButton(onClick = { onEditEntry(entry) }) {
-                                                Icon(Icons.Rounded.Edit, contentDescription = "Изменить массу", modifier = Modifier.size(18.dp))
-                                            }
-                                        }
-                                        IconButton(onClick = { onDeleteEntry(entry.id) }) {
-                                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Удалить", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                }
-                            }
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.Add,
+                                contentDescription = "Добавить в ${section.mealType.displayName}",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column {
+                    Text(
+                        text = "${section.consumedSummary.calories.roundToInt()}",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "из ${section.targetCalories} ккал",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Icon(
+                    imageVector = mealIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     }

@@ -197,11 +197,15 @@ data class CreateDiaryEntryRequestDto(
     val fiber: Double? = null
 )
 
-/** Запрос копирования дня или отдельного приёма пищи (`POST /api/diary/copy`). */
+/** Запрос копирования дня, приёма пищи или записи на выбранные даты (`POST /api/diary/copy`). */
 data class CopyDiaryRequestDto(
     val sourceDateIso: String,
-    val targetDateIso: String,
-    val mealType: String? = null
+    val targetDateIso: String? = null,
+    val mealType: String? = null,
+    val targetMealType: String? = null,
+    val targetDateIsos: List<String>? = null,
+    val entryId: Long? = null,
+    val deleteSource: Boolean? = null
 )
 
 /** Запрос обновления массы порции записи дневника (`PATCH /api/diary/{id}`). */

@@ -624,16 +624,59 @@ class CalorieRepository(
         sourceDateIso: String,
         targetDateIso: String,
         mealType: MealType?
+    ): Int = copyMealOrEntryToTargets(
+        userId = userId,
+        sourceDateIso = sourceDateIso,
+        sourceMeal = mealType,
+        targetMeal = mealType,
+        targetDateIsos = listOf(targetDateIso)
+    )
+
+    suspend fun copyMealOrEntryToTargets(
+        userId: Long,
+        sourceDateIso: String,
+        sourceMeal: MealType?,
+        targetMeal: MealType?,
+        targetDateIsos: List<String>,
+        singleEntry: DiaryEntryEntity? = null,
+        deleteSource: Boolean = false
     ): Int {
-        if (sourceDateIso == targetDateIso) return 0
-        val source = diaryDao.getEntriesForDate(userId, sourceDateIso)
-            .filter { mealType == null || it.mealType == mealType }
-        if (source.isEmpty()) return 0
-        val clones = source.map { src ->
-            src.copy(id = 0L, dateIso = targetDateIso)
+        val cleanTargets = targetDateIsos.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (cleanTargets.isEmpty()) return 0
+
+        val source = if (singleEntry != null) {
+            listOf(singleEntry)
+        } else {
+            diaryDao.getEntriesForDate(userId, sourceDateIso)
+                .filter { sourceMeal == null || it.mealType == sourceMeal }
         }
+        if (source.isEmpty()) return 0
+
+        val clones = mutableListOf<DiaryEntryEntity>()
+        for (targetIso in cleanTargets) {
+            for (src in source) {
+                val destMeal = targetMeal ?: src.mealType
+                if (targetIso == src.dateIso && destMeal == src.mealType) continue
+                clones += src.copy(
+                    id = 0L,
+                    dateIso = targetIso,
+                    mealType = destMeal
+                )
+            }
+        }
+        if (clones.isEmpty()) return 0
         diaryDao.insertEntries(clones)
-        springSync.pushCopyDiary(sourceDateIso, targetDateIso, mealType)
+        if (deleteSource && singleEntry != null) {
+            diaryDao.deleteEntryById(singleEntry.id)
+        }
+        springSync.pushCopyDiary(
+            sourceDateIso = sourceDateIso,
+            targetDateIsos = cleanTargets,
+            sourceMeal = sourceMeal,
+            targetMeal = targetMeal,
+            singleEntry = singleEntry,
+            deleteSource = deleteSource
+        )
         return clones.size
     }
 

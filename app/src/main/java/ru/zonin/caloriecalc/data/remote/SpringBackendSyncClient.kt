@@ -19,6 +19,7 @@ import ru.zonin.caloriecalc.data.remote.SpringSyncMappers.toLocalUserEntity
 import ru.zonin.caloriecalc.domain.model.ActivityLevel
 import ru.zonin.caloriecalc.domain.model.CategoryType
 import ru.zonin.caloriecalc.domain.model.DataSourceMode
+import ru.zonin.caloriecalc.domain.model.DiaryItemType
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
@@ -341,13 +342,59 @@ class SpringBackendSyncClient(
         }
     }
 
-    suspend fun pushCopyDiary(sourceDateIso: String, targetDateIso: String, mealType: MealType?) {
+    suspend fun pushCopyDiary(
+        sourceDateIso: String,
+        targetDateIsos: List<String>,
+        sourceMeal: MealType?,
+        targetMeal: MealType?,
+        singleEntry: DiaryEntryEntity? = null,
+        deleteSource: Boolean = false
+    ) {
         val (api, bearer) = activeContext() ?: return
         runCatching {
-            api.copyDiaryEntries(
-                bearer,
-                CopyDiaryRequestDto(sourceDateIso = sourceDateIso, targetDateIso = targetDateIso, mealType = mealType?.name)
-            )
+            if (singleEntry != null) {
+                val remoteEntryId = findRemoteDiaryEntryId(api, bearer, singleEntry)
+                if (remoteEntryId != null) {
+                    api.copyDiaryEntries(
+                        bearer,
+                        CopyDiaryRequestDto(
+                            sourceDateIso = sourceDateIso,
+                            targetDateIso = targetDateIsos.firstOrNull(),
+                            mealType = sourceMeal?.name,
+                            targetMealType = targetMeal?.name,
+                            targetDateIsos = targetDateIsos,
+                            entryId = remoteEntryId,
+                            deleteSource = deleteSource
+                        )
+                    )
+                    return@runCatching
+                }
+                val effectiveMeal = targetMeal ?: singleEntry.mealType
+                for (targetIso in targetDateIsos) {
+                    when (singleEntry.itemType) {
+                        DiaryItemType.PRODUCT -> pushDiaryProductEntry(targetIso, singleEntry.timeHhMm, effectiveMeal, singleEntry.itemName, singleEntry.weightGrams)
+                        DiaryItemType.RECIPE -> pushDiaryRecipeEntry(targetIso, singleEntry.timeHhMm, effectiveMeal, singleEntry.itemName, singleEntry.weightGrams)
+                        DiaryItemType.QUICK -> pushDiaryQuickCalories(
+                            targetIso, singleEntry.timeHhMm, effectiveMeal, singleEntry.itemName,
+                            singleEntry.calories, singleEntry.protein, singleEntry.fat, singleEntry.carbs, singleEntry.fiber
+                        )
+                    }
+                }
+                if (deleteSource) {
+                    pushDeleteDiaryEntry(singleEntry)
+                }
+            } else {
+                api.copyDiaryEntries(
+                    bearer,
+                    CopyDiaryRequestDto(
+                        sourceDateIso = sourceDateIso,
+                        targetDateIso = targetDateIsos.firstOrNull(),
+                        mealType = sourceMeal?.name,
+                        targetMealType = targetMeal?.name,
+                        targetDateIsos = targetDateIsos
+                    )
+                )
+            }
         }
     }
 

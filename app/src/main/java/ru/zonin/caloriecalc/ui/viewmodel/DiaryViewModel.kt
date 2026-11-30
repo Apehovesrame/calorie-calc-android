@@ -313,35 +313,34 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         }
     }
 
-    fun copyFromPreviousDay(mealType: MealType?) {
-        val userId = currentUserState.value?.id ?: return
-        val targetDate = selectedDateFlow.value
-        val sourceIso = targetDate.minusDays(1).toString()
-        viewModelScope.launch {
-            val count = repository.copyDiaryEntries(userId, sourceIso, targetDate.toString(), mealType)
-            feedbackFlow.value = if (count > 0) {
-                "Скопировано со вчера: $count поз."
-            } else {
-                "За вчерашний день нет позиций для копирования"
-            }
-        }
-    }
-
-    fun copyCurrentToDate(targetDate: LocalDate, mealType: MealType?) {
+    fun copyMealOrEntryToTargets(
+        sourceMeal: MealType?,
+        targetMeal: MealType,
+        targetDates: List<LocalDate>,
+        singleEntry: DiaryEntryEntity? = null,
+        deleteSource: Boolean = false
+    ) {
         val userId = currentUserState.value?.id ?: return
         val sourceIso = selectedDateFlow.value.toString()
-        val targetIso = targetDate.toString()
-        if (sourceIso == targetIso) {
-            feedbackFlow.value = "Выберите другую дату для копирования"
+        val targetIsos = targetDates.map { it.toString() }.distinct()
+        if (targetIsos.isEmpty()) {
+            feedbackFlow.value = "Выберите хотя бы одну дату"
             return
         }
         viewModelScope.launch {
-            val count = repository.copyDiaryEntries(userId, sourceIso, targetIso, mealType)
-            if (count > 0) {
-                selectedDateFlow.value = targetDate
-                feedbackFlow.value = "Скопировано на $targetIso: $count поз."
-            } else {
-                feedbackFlow.value = "Нет позиций для копирования"
+            val count = repository.copyMealOrEntryToTargets(
+                userId = userId,
+                sourceDateIso = sourceIso,
+                sourceMeal = sourceMeal,
+                targetMeal = targetMeal,
+                targetDateIsos = targetIsos,
+                singleEntry = singleEntry,
+                deleteSource = deleteSource
+            )
+            feedbackFlow.value = when {
+                count <= 0 -> "Выберите другую дату или другой приём пищи"
+                deleteSource -> "Перенесено в «${targetMeal.displayName}»"
+                else -> "Скопировано позиций: $count"
             }
         }
     }
