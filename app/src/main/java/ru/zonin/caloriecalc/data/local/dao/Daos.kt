@@ -97,11 +97,18 @@ interface ProductDao {
         FROM products p
         INNER JOIN categories c ON c.id = p.category_id
         WHERE (:categoryId IS NULL OR p.category_id = :categoryId)
-          AND (:query = '' OR LOWER(p.name) LIKE '%' || LOWER(:query) || '%')
+          AND (
+              :query = ''
+              OR LOWER(p.name) LIKE '%' || LOWER(:query) || '%'
+              OR LOWER(COALESCE(p.barcode, '')) LIKE '%' || LOWER(:query) || '%'
+          )
         ORDER BY p.is_verified DESC, p.name ASC
         """
     )
     fun observeProducts(query: String, categoryId: Long?): Flow<List<ProductWithCategory>>
+
+    @Query("SELECT * FROM products WHERE barcode = :barcode LIMIT 1")
+    suspend fun findByBarcode(barcode: String): ProductEntity?
 
     @Query("SELECT * FROM products ORDER BY name ASC")
     suspend fun getAllProducts(): List<ProductEntity>

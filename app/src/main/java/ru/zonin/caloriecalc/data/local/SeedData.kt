@@ -134,7 +134,7 @@ object SeedData {
         // 3. Справочник продуктов (~36 позиций с реальным КБЖУ на 100 г)
         val productsList = listOf(
             // Крупы и злаки
-            ProductEntity(name = "Овсяные хлопья Геркулес", categoryId = catGrains, caloriesPer100g = 352.0, proteinPer100g = 12.3, fatPer100g = 6.2, carbsPer100g = 61.8, fiberPer100g = 8.0, defaultServingG = 60),
+            ProductEntity(name = "Овсяные хлопья Геркулес", categoryId = catGrains, caloriesPer100g = 352.0, proteinPer100g = 12.3, fatPer100g = 6.2, carbsPer100g = 61.8, fiberPer100g = 8.0, defaultServingG = 60, barcode = "4607025390011"),
             ProductEntity(name = "Гречневая крупа (сухая)", categoryId = catGrains, caloriesPer100g = 313.0, proteinPer100g = 12.6, fatPer100g = 3.3, carbsPer100g = 62.1, fiberPer100g = 11.3, defaultServingG = 80),
             ProductEntity(name = "Рис варёный", categoryId = catGrains, caloriesPer100g = 116.0, proteinPer100g = 2.8, fatPer100g = 0.4, carbsPer100g = 24.6, fiberPer100g = 0.4, defaultServingG = 200),
             ProductEntity(name = "Макароны из твёрдых сортов (варёные)", categoryId = catGrains, caloriesPer100g = 131.0, proteinPer100g = 4.5, fatPer100g = 0.8, carbsPer100g = 26.2, fiberPer100g = 1.5, defaultServingG = 200),
@@ -156,7 +156,7 @@ object SeedData {
             ProductEntity(name = "Яйцо куриное", categoryId = catDairy, caloriesPer100g = 147.0, proteinPer100g = 12.6, fatPer100g = 9.9, carbsPer100g = 0.8, fiberPer100g = 0.0, defaultServingG = 100),
             ProductEntity(name = "Творог 5%", categoryId = catDairy, caloriesPer100g = 121.0, proteinPer100g = 17.2, fatPer100g = 5.0, carbsPer100g = 1.8, fiberPer100g = 0.0, defaultServingG = 180),
             ProductEntity(name = "Йогурт греческий 2%", categoryId = catDairy, caloriesPer100g = 67.0, proteinPer100g = 8.0, fatPer100g = 2.0, carbsPer100g = 4.2, fiberPer100g = 0.0, defaultServingG = 150),
-            ProductEntity(name = "Молоко 2.5%", categoryId = catDairy, caloriesPer100g = 52.0, proteinPer100g = 2.9, fatPer100g = 2.5, carbsPer100g = 4.7, fiberPer100g = 0.0, defaultServingG = 200),
+            ProductEntity(name = "Молоко 2.5%", categoryId = catDairy, caloriesPer100g = 52.0, proteinPer100g = 2.9, fatPer100g = 2.5, carbsPer100g = 4.7, fiberPer100g = 0.0, defaultServingG = 200, barcode = "4607025390028"),
             ProductEntity(name = "Сыр Моцарелла лёгкий", categoryId = catDairy, caloriesPer100g = 215.0, proteinPer100g = 22.0, fatPer100g = 13.0, carbsPer100g = 1.5, fiberPer100g = 0.0, defaultServingG = 40),
 
             // Овощи и зелень
@@ -169,7 +169,7 @@ object SeedData {
             ProductEntity(name = "Перец болгарский", categoryId = catVeggies, caloriesPer100g = 27.0, proteinPer100g = 1.3, fatPer100g = 0.1, carbsPer100g = 5.3, fiberPer100g = 1.7, defaultServingG = 120),
 
             // Фрукты и ягоды
-            ProductEntity(name = "Банан", categoryId = catFruits, caloriesPer100g = 89.0, proteinPer100g = 1.1, fatPer100g = 0.3, carbsPer100g = 22.8, fiberPer100g = 2.6, defaultServingG = 120),
+            ProductEntity(name = "Банан", categoryId = catFruits, caloriesPer100g = 89.0, proteinPer100g = 1.1, fatPer100g = 0.3, carbsPer100g = 22.8, fiberPer100g = 2.6, defaultServingG = 120, barcode = "4607025390035"),
             ProductEntity(name = "Яблоко", categoryId = catFruits, caloriesPer100g = 47.0, proteinPer100g = 0.4, fatPer100g = 0.4, carbsPer100g = 9.8, fiberPer100g = 2.4, defaultServingG = 160),
             ProductEntity(name = "Черника / голубика", categoryId = catFruits, caloriesPer100g = 57.0, proteinPer100g = 0.7, fatPer100g = 0.3, carbsPer100g = 12.1, fiberPer100g = 2.4, defaultServingG = 80),
             ProductEntity(name = "Клубника свежая", categoryId = catFruits, caloriesPer100g = 33.0, proteinPer100g = 0.7, fatPer100g = 0.3, carbsPer100g = 7.7, fiberPer100g = 2.0, defaultServingG = 120),

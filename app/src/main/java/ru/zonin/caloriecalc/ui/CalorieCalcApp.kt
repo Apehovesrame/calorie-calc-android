@@ -246,8 +246,14 @@ fun CalorieCalcApp(
                                     isWideLayout = isWideLayout,
                                     themeMode = session.settings.themeMode,
                                     diarySettings = session.settings.diarySettings,
+                                    fastingState = session.settings.fastingState,
+                                    stepCounter = session.settings.stepCounter,
                                     onSetThemeMode = { appViewModel.setThemeMode(it) },
                                     onUpdateDiarySettings = { appViewModel.updateDiarySettings(it) },
+                                    onUpdateFastingState = { appViewModel.updateFastingState(it) },
+                                    onAddManualSteps = { appViewModel.addManualSteps(it) },
+                                    onSetDailyStepGoal = { appViewModel.setDailyStepGoal(it) },
+                                    onLookupBarcode = { barcode -> repository.lookupProductByBarcode(barcode) },
                                     onUpdateGoal = { goal ->
                                         appViewModel.updateProfileParameters(
                                             userId = currentUser.id,
@@ -345,7 +351,8 @@ fun CalorieCalcApp(
                                     },
                                     onAddRecipeToMeal = { meal, rec, grams ->
                                         diaryViewModel.addRecipeToMeal(meal, rec, grams)
-                                    }
+                                    },
+                                    onLookupBarcode = { barcode -> repository.lookupProductByBarcode(barcode) }
                                 )
                             }
 

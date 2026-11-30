@@ -3,6 +3,7 @@ package ru.zonin.caloriecalc.data.preferences
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.DataSourceMode
 import ru.zonin.caloriecalc.domain.model.MealType
+import java.time.LocalDate
 
 private val Context.dataStore by preferencesDataStore(name = "calorie_calc_prefs")
 
@@ -57,8 +59,31 @@ data class DiarySettings(
     val showWaterTracker: Boolean = true,
     val showActivityTracker: Boolean = true,
     val showDailyNote: Boolean = true,
+    val showFastingTracker: Boolean = true,
+    val showStepCounter: Boolean = true,
     val showQuickWeightTracker: Boolean = true,
     val visibleMeals: Set<MealType> = MealType.entries.toSet()
+)
+
+/**
+ * Состояние таймера интервального голодания (16:8 / 14:10 / 20:4).
+ */
+data class FastingState(
+    val protocol: String = "16:8",
+    val fastingHours: Int = 16,
+    val eatingHours: Int = 8,
+    val active: Boolean = false,
+    val startedAtEpochMs: Long? = null
+)
+
+/**
+ * Состояние встроенного шагомера (TYPE_STEP_COUNTER).
+ */
+data class StepCounterState(
+    val dateIso: String = LocalDate.now().toString(),
+    val baselineSteps: Float = -1f,
+    val todaySteps: Int = 0,
+    val dailyGoalSteps: Int = 8000
 )
 
 /**
@@ -72,6 +97,8 @@ data class AppSettings(
     val springBaseUrl: String = "http://10.0.2.2:8080/",
     val notifications: NotificationPreferences = NotificationPreferences(),
     val diarySettings: DiarySettings = DiarySettings(),
+    val fastingState: FastingState = FastingState(),
+    val stepCounter: StepCounterState = StepCounterState(),
     val favoriteProductIds: Set<Long> = emptySet(),
     val recentIngredientIds: List<Long> = emptyList()
 )
@@ -113,8 +140,19 @@ class AppPreferences(private val context: Context) {
         val DIARY_SHOW_WATER = booleanPreferencesKey("diary_show_water")
         val DIARY_SHOW_ACTIVITY = booleanPreferencesKey("diary_show_activity")
         val DIARY_SHOW_NOTE = booleanPreferencesKey("diary_show_note")
+        val DIARY_SHOW_FASTING = booleanPreferencesKey("diary_show_fasting")
+        val DIARY_SHOW_STEPS = booleanPreferencesKey("diary_show_steps")
         val DIARY_SHOW_WEIGHT = booleanPreferencesKey("diary_show_weight")
         val DIARY_VISIBLE_MEALS = stringPreferencesKey("diary_visible_meals")
+        val FASTING_PROTOCOL = stringPreferencesKey("fasting_protocol")
+        val FASTING_HOURS = intPreferencesKey("fasting_hours")
+        val EATING_HOURS = intPreferencesKey("eating_hours")
+        val FASTING_ACTIVE = booleanPreferencesKey("fasting_active")
+        val FASTING_STARTED_MS = longPreferencesKey("fasting_started_ms")
+        val STEPS_DATE_ISO = stringPreferencesKey("steps_date_iso")
+        val STEPS_BASELINE = floatPreferencesKey("steps_baseline")
+        val STEPS_TODAY = intPreferencesKey("steps_today")
+        val STEPS_GOAL = intPreferencesKey("steps_goal")
     }
 
     /** Поток актуальных настроек приложения. */
@@ -154,12 +192,31 @@ class AppPreferences(private val context: Context) {
                 showWaterTracker = prefs[Keys.DIARY_SHOW_WATER] ?: true,
                 showActivityTracker = prefs[Keys.DIARY_SHOW_ACTIVITY] ?: true,
                 showDailyNote = prefs[Keys.DIARY_SHOW_NOTE] ?: true,
+                showFastingTracker = prefs[Keys.DIARY_SHOW_FASTING] ?: true,
+                showStepCounter = prefs[Keys.DIARY_SHOW_STEPS] ?: true,
                 showQuickWeightTracker = prefs[Keys.DIARY_SHOW_WEIGHT] ?: true,
                 visibleMeals = (prefs[Keys.DIARY_VISIBLE_MEALS] ?: "")
                     .split(",")
                     .mapNotNull { token -> runCatching { MealType.valueOf(token.trim()) }.getOrNull() }
                     .toSet()
                     .ifEmpty { MealType.entries.toSet() }
+            ),
+            fastingState = FastingState(
+                protocol = prefs[Keys.FASTING_PROTOCOL] ?: "16:8",
+                fastingHours = (prefs[Keys.FASTING_HOURS] ?: 16).coerceIn(1, 23),
+                eatingHours = (prefs[Keys.EATING_HOURS] ?: 8).coerceIn(1, 23),
+                active = prefs[Keys.FASTING_ACTIVE] ?: false,
+                startedAtEpochMs = prefs[Keys.FASTING_STARTED_MS]?.takeIf { it > 0L }
+            ),
+            stepCounter = StepCounterState(
+                dateIso = prefs[Keys.STEPS_DATE_ISO] ?: LocalDate.now().toString(),
+                baselineSteps = prefs[Keys.STEPS_BASELINE] ?: -1f,
+                todaySteps = if ((prefs[Keys.STEPS_DATE_ISO] ?: "") == LocalDate.now().toString()) {
+                    (prefs[Keys.STEPS_TODAY] ?: 0).coerceAtLeast(0)
+                } else {
+                    0
+                },
+                dailyGoalSteps = (prefs[Keys.STEPS_GOAL] ?: 8000).coerceIn(1000, 50000)
             ),
             favoriteProductIds = (prefs[Keys.FAVORITE_PRODUCTS] ?: "")
                 .split(",").mapNotNull { it.trim().toLongOrNull() }.toSet(),
@@ -243,9 +300,39 @@ class AppPreferences(private val context: Context) {
             prefs[Keys.DIARY_SHOW_WATER] = diarySettings.showWaterTracker
             prefs[Keys.DIARY_SHOW_ACTIVITY] = diarySettings.showActivityTracker
             prefs[Keys.DIARY_SHOW_NOTE] = diarySettings.showDailyNote
+            prefs[Keys.DIARY_SHOW_FASTING] = diarySettings.showFastingTracker
+            prefs[Keys.DIARY_SHOW_STEPS] = diarySettings.showStepCounter
             prefs[Keys.DIARY_SHOW_WEIGHT] = diarySettings.showQuickWeightTracker
             val safeMeals = diarySettings.visibleMeals.ifEmpty { setOf(MealType.BREAKFAST) }
             prefs[Keys.DIARY_VISIBLE_MEALS] = safeMeals.joinToString(",") { it.name }
+        }
+    }
+
+    suspend fun setFastingState(state: FastingState) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.FASTING_PROTOCOL] = state.protocol
+            prefs[Keys.FASTING_HOURS] = state.fastingHours.coerceIn(1, 23)
+            prefs[Keys.EATING_HOURS] = state.eatingHours.coerceIn(1, 23)
+            prefs[Keys.FASTING_ACTIVE] = state.active
+            if (state.startedAtEpochMs != null && state.active) {
+                prefs[Keys.FASTING_STARTED_MS] = state.startedAtEpochMs
+            } else {
+                prefs.remove(Keys.FASTING_STARTED_MS)
+            }
+        }
+    }
+
+    suspend fun updateStepCounterState(dateIso: String, baselineSteps: Float, todaySteps: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.STEPS_DATE_ISO] = dateIso
+            prefs[Keys.STEPS_BASELINE] = baselineSteps
+            prefs[Keys.STEPS_TODAY] = todaySteps.coerceAtLeast(0)
+        }
+    }
+
+    suspend fun setDailyStepGoal(goalSteps: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.STEPS_GOAL] = goalSteps.coerceIn(1000, 50000)
         }
     }
 }

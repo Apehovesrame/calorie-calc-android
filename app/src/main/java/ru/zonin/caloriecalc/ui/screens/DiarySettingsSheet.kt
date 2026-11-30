@@ -225,6 +225,22 @@ fun DiarySettingsSheet(
                         }
                     )
                     SettingsTogglePillRow(
+                        title = "Интервальное голодание",
+                        subtitle = "Таймер 16:8 / 14:10 / 20:4 с прогресс-кольцом и окном питания",
+                        checked = diarySettings.showFastingTracker,
+                        onCheckedChange = {
+                            onUpdateDiarySettings(diarySettings.copy(showFastingTracker = it))
+                        }
+                    )
+                    SettingsTogglePillRow(
+                        title = "Встроенный шагомер",
+                        subtitle = "Чтение шагов с аппаратного датчика (TYPE_STEP_COUNTER)",
+                        checked = diarySettings.showStepCounter,
+                        onCheckedChange = {
+                            onUpdateDiarySettings(diarySettings.copy(showStepCounter = it))
+                        }
+                    )
+                    SettingsTogglePillRow(
                         title = "Трекер веса в дневнике",
                         subtitle = "Карточка текущей массы тела и быстрых замеров",
                         checked = diarySettings.showQuickWeightTracker,

@@ -126,6 +126,7 @@ object SpringSyncMappers {
         carbsPer100g = carbsPer100g,
         fiberPer100g = fiberPer100g,
         defaultServingG = defaultServingG.coerceIn(1, 2000),
+        barcode = barcode?.trim()?.takeIf { it.isNotEmpty() },
         isVerified = true,
         createdByUserId = null
     )

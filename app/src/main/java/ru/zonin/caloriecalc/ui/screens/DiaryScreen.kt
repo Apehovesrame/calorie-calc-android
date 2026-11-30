@@ -81,6 +81,8 @@ import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeWithCategory
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
+import ru.zonin.caloriecalc.data.preferences.FastingState
+import ru.zonin.caloriecalc.data.preferences.StepCounterState
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.MealType
@@ -115,8 +117,14 @@ fun DiaryScreen(
     isWideLayout: Boolean,
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     diarySettings: DiarySettings = DiarySettings(),
+    fastingState: FastingState = FastingState(),
+    stepCounter: StepCounterState = StepCounterState(),
     onSetThemeMode: (AppThemeMode) -> Unit = {},
     onUpdateDiarySettings: (DiarySettings) -> Unit = {},
+    onUpdateFastingState: (FastingState) -> Unit = {},
+    onAddManualSteps: (Int) -> Unit = {},
+    onSetDailyStepGoal: (Int) -> Unit = {},
+    onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null,
     onUpdateGoal: (FitnessGoal) -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onSelectDate: (LocalDate) -> Unit,
@@ -364,6 +372,26 @@ fun DiaryScreen(
                 }
             }
 
+            if (diarySettings.showFastingTracker) {
+                item {
+                    FastingTrackerDiaryCard(
+                        fastingState = fastingState,
+                        onUpdateFastingState = onUpdateFastingState
+                    )
+                }
+            }
+
+            if (diarySettings.showStepCounter) {
+                item {
+                    StepCounterDiaryCard(
+                        stepCounter = stepCounter,
+                        weightKg = user.weightKg,
+                        onAddManualSteps = onAddManualSteps,
+                        onSetDailyStepGoal = onSetDailyStepGoal
+                    )
+                }
+            }
+
             if (diarySettings.showQuickWeightTracker) {
                 item {
                     QuickWeightDiaryCard(
@@ -500,6 +528,7 @@ fun DiaryScreen(
             onAddProduct = onAddProductToMeal,
             onAddRecipe = onAddRecipeToMeal,
             onAddQuickCalories = onAddQuickCalories,
+            onLookupBarcode = onLookupBarcode,
             onDismiss = { pickerMeal = null }
         )
     }

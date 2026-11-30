@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Timer
@@ -108,13 +109,15 @@ fun CatalogScreen(
     onRemoveBuilderIngredient: (Long) -> Unit,
     onSaveRecipeFromBuilder: () -> Unit,
     onAddProductToMeal: (MealType, ProductEntity, Double) -> Unit,
-    onAddRecipeToMeal: (MealType, RecipeEntity, Double) -> Unit
+    onAddRecipeToMeal: (MealType, RecipeEntity, Double) -> Unit,
+    onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null
 ) {
     val colors = LocalNutritionColors.current
     var activeSegment by rememberSaveable { mutableIntStateOf(0) } // 0 = Продукты, 1 = Рецепты
     var quickAddProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var quickAddRecipe by remember { mutableStateOf<RecipeEntity?>(null) }
     var chosenMeal by rememberSaveable { mutableStateOf(MealType.LUNCH) }
+    var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         floatingActionButton = {
@@ -157,8 +160,22 @@ fun CatalogScreen(
                 OutlinedTextField(
                     value = catalogState.productQuery,
                     onValueChange = onProductQueryChange,
-                    placeholder = { Text("Поиск продукта или ингредиента...") },
+                    placeholder = { Text("Поиск продукта или штрихкода...") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = if (onLookupBarcode != null) {
+                        {
+                            IconButton(
+                                onClick = { showBarcodeScanner = true },
+                                modifier = Modifier.testTag("catalog_barcode_btn")
+                            ) {
+                                Icon(
+                                    Icons.Rounded.QrCodeScanner,
+                                    contentDescription = "Сканировать штрихкод",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    } else null,
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -376,6 +393,17 @@ fun CatalogScreen(
             onRemoveIngredient = onRemoveBuilderIngredient,
             onSave = onSaveRecipeFromBuilder,
             onDismiss = onCloseRecipeBuilder
+        )
+    }
+
+    if (showBarcodeScanner && onLookupBarcode != null) {
+        BarcodeScannerSheet(
+            onLookupBarcode = onLookupBarcode,
+            onProductFound = { found ->
+                showBarcodeScanner = false
+                quickAddProduct = found
+            },
+            onDismiss = { showBarcodeScanner = false }
         )
     }
 

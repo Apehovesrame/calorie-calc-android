@@ -91,7 +91,7 @@ data class CategoryEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("category_id"), Index("name")]
+    indices = [Index("category_id"), Index("name"), Index("barcode")]
 )
 data class ProductEntity(
     @PrimaryKey(autoGenerate = true)
@@ -111,6 +111,8 @@ data class ProductEntity(
     val fiberPer100g: Double = 0.0,
     @ColumnInfo(name = "default_serving_g")
     val defaultServingG: Int = 100,
+    @ColumnInfo(name = "barcode")
+    val barcode: String? = null,
     @ColumnInfo(name = "is_verified")
     val isVerified: Boolean = true,
     @ColumnInfo(name = "created_by_user_id")

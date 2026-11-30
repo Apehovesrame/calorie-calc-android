@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.preferences.AppSettings
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
+import ru.zonin.caloriecalc.data.preferences.FastingState
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import ru.zonin.caloriecalc.data.repository.CalorieRepository
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
@@ -250,6 +251,30 @@ class AppViewModel(
     fun updateDiarySettings(diarySettings: DiarySettings) {
         viewModelScope.launch {
             repository.updateDiarySettings(diarySettings)
+        }
+    }
+
+    fun updateFastingState(state: FastingState) {
+        viewModelScope.launch {
+            repository.setFastingState(state)
+            statusMessage.value = if (state.active) {
+                "Интервальное голодание ${state.protocol} запущено"
+            } else {
+                "Интервал голодания завершён"
+            }
+        }
+    }
+
+    fun addManualSteps(delta: Int) {
+        viewModelScope.launch {
+            repository.addManualSteps(delta)
+        }
+    }
+
+    fun setDailyStepGoal(goalSteps: Int) {
+        viewModelScope.launch {
+            repository.setDailyStepGoal(goalSteps)
+            statusMessage.value = "Цель по шагам: $goalSteps"
         }
     }
 

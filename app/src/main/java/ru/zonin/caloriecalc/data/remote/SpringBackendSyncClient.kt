@@ -13,6 +13,7 @@ import ru.zonin.caloriecalc.data.local.entity.RecipeIngredientEntity
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
 import ru.zonin.caloriecalc.data.preferences.AppPreferences
+import ru.zonin.caloriecalc.data.preferences.FastingState
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import ru.zonin.caloriecalc.data.remote.SpringSyncMappers.toLocalEntity
 import ru.zonin.caloriecalc.data.remote.SpringSyncMappers.toLocalUserEntity
@@ -537,7 +538,8 @@ class SpringBackendSyncClient(
                 fatPer100g = product.fatPer100g,
                 carbsPer100g = product.carbsPer100g,
                 fiberPer100g = product.fiberPer100g,
-                defaultServingG = product.defaultServingG
+                defaultServingG = product.defaultServingG,
+                barcode = product.barcode
             )
             val existingRemoteId = previousName?.let { prev ->
                 api.getProducts(query = prev).body()
@@ -774,7 +776,69 @@ class SpringBackendSyncClient(
             )
         }
 
+        val fastResp = runCatching { api.getFastingState(bearer) }.getOrNull()
+        if (fastResp != null && fastResp.isSuccessful && fastResp.body() != null) {
+            val f = fastResp.body()!!
+            preferences.setFastingState(
+                FastingState(
+                    protocol = f.protocol,
+                    fastingHours = f.fastingHours,
+                    eatingHours = f.eatingHours,
+                    active = f.active,
+                    startedAtEpochMs = f.startedAtEpochMs
+                )
+            )
+        }
+
         return Triple(remoteProds.size, remoteRecipes.size, syncedEntriesCount)
+    }
+
+    suspend fun pushFastingState(state: FastingState) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            api.updateFastingState(
+                bearer,
+                UpdateFastingStateRequestDto(
+                    protocol = state.protocol,
+                    fastingHours = state.fastingHours,
+                    eatingHours = state.eatingHours,
+                    active = state.active,
+                    startedAtEpochMs = state.startedAtEpochMs
+                )
+            )
+        }
+    }
+
+    suspend fun fetchRemoteBarcodeProduct(barcode: String): ProductDto? {
+        val settings = preferences.settingsFlow.first()
+        if (settings.dataSourceMode != DataSourceMode.REMOTE_SPRING) return null
+        return runCatching {
+            val api = RetrofitProvider.createApi(settings.springBaseUrl)
+            val resp = api.getProductByBarcode(barcode)
+            if (resp.isSuccessful) resp.body() else null
+        }.getOrNull()
+    }
+
+    suspend fun pushImportBarcodeProduct(product: ProductEntity): ProductDto? {
+        val (api, bearer) = activeContext() ?: return null
+        return runCatching {
+            val remoteCatId = resolveRemoteCategoryId(api, product.categoryId)
+            val resp = api.importProductByBarcode(
+                bearer,
+                ImportBarcodeProductRequestDto(
+                    barcode = product.barcode ?: return null,
+                    name = product.name,
+                    categoryId = remoteCatId,
+                    caloriesPer100g = product.caloriesPer100g,
+                    proteinPer100g = product.proteinPer100g,
+                    fatPer100g = product.fatPer100g,
+                    carbsPer100g = product.carbsPer100g,
+                    fiberPer100g = product.fiberPer100g,
+                    defaultServingG = product.defaultServingG
+                )
+            )
+            if (resp.isSuccessful) resp.body() else null
+        }.getOrNull()
     }
 
     private suspend fun syncCategories(remoteCats: List<CategoryDto>): Map<Long, Long> {

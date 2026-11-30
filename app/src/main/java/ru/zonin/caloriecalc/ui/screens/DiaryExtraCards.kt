@@ -1,6 +1,12 @@
 package ru.zonin.caloriecalc.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,11 +36,13 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -57,7 +65,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,14 +76,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+import ru.zonin.caloriecalc.CalorieCalcApplication
 import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
+import ru.zonin.caloriecalc.data.preferences.AppPreferences
+import ru.zonin.caloriecalc.data.preferences.FastingState
+import ru.zonin.caloriecalc.data.preferences.StepCounterState
+import ru.zonin.caloriecalc.data.sensor.StepCounterCalculator
+import ru.zonin.caloriecalc.data.sensor.StepCounterManager
 import ru.zonin.caloriecalc.domain.calculator.DailyNutritionScore
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.model.DiaryItemType
@@ -82,8 +109,10 @@ import ru.zonin.caloriecalc.domain.model.WorkoutType
 import ru.zonin.caloriecalc.ui.components.MacroPill
 import ru.zonin.caloriecalc.ui.theme.LocalNutritionColors
 import ru.zonin.caloriecalc.ui.viewmodel.MealSectionUi
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -934,5 +963,372 @@ fun CopyMealCalendarSheet(
                 Text("$base$suffix", modifier = Modifier.padding(vertical = 4.dp))
             }
         }
+    }
+}
+
+/**
+ * Карточка таймера интервального голодания (16:8 / 14:10 / 20:4) с кольцевым прогрессом
+ * и расчётом времени окончания пищевого окна.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FastingTrackerDiaryCard(
+    fastingState: FastingState,
+    onUpdateFastingState: (FastingState) -> Unit
+) {
+    val colors = LocalNutritionColors.current
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(fastingState.active, fastingState.startedAtEpochMs) {
+        nowMs = System.currentTimeMillis()
+        while (fastingState.active && fastingState.startedAtEpochMs != null) {
+            delay(1_000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+
+    val protocols = listOf(
+        Triple("16:8", 16, 8),
+        Triple("14:10", 14, 10),
+        Triple("20:4", 20, 4)
+    )
+    val startMs = fastingState.startedAtEpochMs
+    val totalFastMs = fastingState.fastingHours * 3_600_000L
+    val elapsedMs = if (fastingState.active && startMs != null) (nowMs - startMs).coerceAtLeast(0L) else 0L
+    val remainingMs = if (fastingState.active && startMs != null) (startMs + totalFastMs - nowMs).coerceAtLeast(0L) else 0L
+    val progress = if (fastingState.active && startMs != null) {
+        (elapsedMs.toFloat() / totalFastMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    fun fmtHms(ms: Long): String {
+        val sec = (ms / 1000L).coerceAtLeast(0L)
+        return String.format(Locale.US, "%02d:%02d:%02d", sec / 3600L, (sec % 3600L) / 60L, sec % 60L)
+    }
+
+    val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.forLanguageTag("ru")) }
+    val dayFmt = remember { DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("ru")) }
+    val statusText = when {
+        !fastingState.active || startMs == null -> "Не запущен"
+        remainingMs > 0L -> "Идёт голодание"
+        else -> "Пищевое окно открыто"
+    }
+    val windowInfoText = if (!fastingState.active || startMs == null) {
+        "Протокол ${fastingState.protocol}: ${fastingState.fastingHours} ч голодания / ${fastingState.eatingHours} ч окно питания."
+    } else if (remainingMs > 0L) {
+        val endZdt = Instant.ofEpochMilli(startMs + totalFastMs).atZone(ZoneId.systemDefault())
+        val dayPrefix = if (endZdt.toLocalDate() == LocalDate.now()) "сегодня" else endZdt.toLocalDate().format(dayFmt)
+        "Начало пищевого окна: $dayPrefix в ${endZdt.toLocalTime().format(timeFmt)} (ост. ${fmtHms(remainingMs)})"
+    } else {
+        val eatEndZdt = Instant.ofEpochMilli(startMs + (fastingState.fastingHours + fastingState.eatingHours) * 3_600_000L)
+            .atZone(ZoneId.systemDefault())
+        "Окончание пищевого окна (${fastingState.eatingHours} ч): в ${eatEndZdt.toLocalTime().format(timeFmt)}"
+    }
+
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val activeColor = if (fastingState.active && remainingMs == 0L) colors.positive else MaterialTheme.colorScheme.primary
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.cardBorder, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Интервальное голодание", style = MaterialTheme.typography.titleMedium)
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                    Canvas(modifier = Modifier.size(90.dp)) {
+                        val stroke = 9.dp.toPx()
+                        val inset = stroke / 2f
+                        val arcSize = Size(size.width - stroke, size.height - stroke)
+                        drawArc(
+                            color = trackColor,
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = Stroke(width = stroke, cap = StrokeCap.Round)
+                        )
+                        drawArc(
+                            color = activeColor,
+                            startAngle = -90f,
+                            sweepAngle = 360f * progress,
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = Stroke(width = stroke, cap = StrokeCap.Round)
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = if (fastingState.active) fmtHms(elapsedMs) else "${fastingState.fastingHours}ч",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${(progress * 100f).roundToInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        protocols.forEach { (label, fH, eH) ->
+                            FilterChip(
+                                selected = fastingState.protocol == label,
+                                onClick = {
+                                    onUpdateFastingState(
+                                        fastingState.copy(protocol = label, fastingHours = fH, eatingHours = eH)
+                                    )
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Text(
+                        text = windowInfoText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    val nextActive = !fastingState.active
+                    onUpdateFastingState(
+                        fastingState.copy(
+                            active = nextActive,
+                            startedAtEpochMs = if (nextActive) System.currentTimeMillis() else null
+                        )
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("fasting_toggle_btn"),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(if (fastingState.active) "Завершить голодание" else "Начать голодание")
+            }
+        }
+    }
+}
+
+/**
+ * Карточка встроенного шагомера Android на базе аппаратного датчика {@code Sensor.TYPE_STEP_COUNTER} (как в Sit30).
+ */
+@Composable
+fun StepCounterDiaryCard(
+    stepCounter: StepCounterState,
+    weightKg: Double,
+    onAddManualSteps: (Int) -> Unit,
+    onSetDailyStepGoal: (Int) -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val colors = LocalNutritionColors.current
+
+    val stepManager = remember(context) {
+        (context.applicationContext as? CalorieCalcApplication)?.container?.stepCounterManager
+            ?: StepCounterManager(context.applicationContext, AppPreferences(context.applicationContext))
+    }
+
+    val needsRuntimePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    var hasActivityPermission by remember {
+        mutableStateOf(
+            !needsRuntimePermission || ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACTIVITY_RECOGNITION
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted -> hasActivityPermission = granted }
+
+    DisposableEffect(lifecycleOwner, hasActivityPermission, stepManager.hasHardwareSensor) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    if (hasActivityPermission && stepManager.hasHardwareSensor) {
+                        stepManager.startListening()
+                    }
+                }
+                Lifecycle.Event.ON_PAUSE -> stepManager.stopListening()
+                else -> Unit
+            }
+        }
+        if (hasActivityPermission && stepManager.hasHardwareSensor) {
+            stepManager.startListening()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            stepManager.stopListening()
+        }
+    }
+
+    val safeGoal = stepCounter.dailyGoalSteps.coerceAtLeast(1000)
+    val progress = (stepCounter.todaySteps.toFloat() / safeGoal.toFloat()).coerceIn(0f, 1f)
+    val km = StepCounterCalculator.estimateDistanceKm(stepCounter.todaySteps)
+    val kcalBurned = StepCounterCalculator.estimateCaloriesBurned(stepCounter.todaySteps, weightKg)
+    var showGoalDialog by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.cardBorder, RoundedCornerShape(20.dp))
+            .testTag("diary_steps_card"),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.DirectionsWalk, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Шагомер (Sit30)", style = MaterialTheme.typography.titleMedium)
+                }
+                TextButton(
+                    onClick = { showGoalDialog = true },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text("Цель: $safeGoal")
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column {
+                    Text(
+                        text = "${stepCounter.todaySteps} шагов",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = String.format(Locale.US, "~%.2f км • ~%d ккал", km, kcalBurned),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = "${(progress * 100f).roundToInt()}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = colors.positive
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when {
+                        !hasActivityPermission -> "Требуется разрешение активности"
+                        stepManager.hasHardwareSensor -> "Датчик TYPE_STEP_COUNTER активен"
+                        else -> "Датчик отсутствует на устройстве"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                if (needsRuntimePermission && !hasActivityPermission) {
+                    FilledTonalButton(
+                        onClick = { permissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text("Разрешить")
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { onAddManualSteps(500) },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.testTag("steps_add_500_btn")
+                    ) {
+                        Text("+500")
+                    }
+                }
+            }
+        }
+    }
+
+    if (showGoalDialog) {
+        var goalText by rememberSaveable { mutableStateOf(safeGoal.toString()) }
+        AlertDialog(
+            onDismissRequest = { showGoalDialog = false },
+            title = { Text("Цель шагов на день") },
+            text = {
+                OutlinedTextField(
+                    value = goalText,
+                    onValueChange = { goalText = it.filter(Char::isDigit).take(5) },
+                    label = { Text("Шаги (1000–50000)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val parsed = goalText.toIntOrNull()?.coerceIn(1000, 50000) ?: 8000
+                    onSetDailyStepGoal(parsed)
+                    showGoalDialog = false
+                }) { Text("Сохранить") }
+            },
+            dismissButton = { TextButton(onClick = { showGoalDialog = false }) { Text("Отмена") } }
+        )
     }
 }

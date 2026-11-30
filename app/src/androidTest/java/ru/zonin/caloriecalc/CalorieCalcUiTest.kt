@@ -148,8 +148,32 @@ class CalorieCalcUiTest {
         composeRule.onNodeWithTag("daily_note_text_input").performTextInput("Good mood")
         composeRule.onNodeWithTag("daily_note_save_btn").performClick()
 
-        // Переходим в каталог и тестируем поиск + конструктор рецептов
+        // Проверяем таймер интервального голодания и карточку шагомера
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("fasting_toggle_btn"))
+        composeRule.onNodeWithTag("fasting_toggle_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Завершить голодание").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("fasting_toggle_btn").performClick()
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_steps_card"))
+        composeRule.onNodeWithTag("diary_steps_card").assertIsDisplayed()
+
+        // Переходим в каталог и тестируем поиск по штрихкоду + обычный поиск + конструктор рецептов
         composeRule.onNodeWithTag("nav_catalog").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("catalog_barcode_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("catalog_barcode_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("barcode_manual_input").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("barcode_manual_input").performTextInput("4607025390011")
+        composeRule.onNodeWithTag("barcode_lookup_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Овсяные хлопья Геркулес").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Отмена").performClick()
         composeRule.onNodeWithTag("catalog_product_search").performTextInput("Яблоко")
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Яблоко").fetchSemanticsNodes().isNotEmpty()

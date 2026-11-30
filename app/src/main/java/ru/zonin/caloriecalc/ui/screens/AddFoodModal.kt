@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,6 +34,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -81,6 +83,7 @@ fun AddFoodToMealSheet(
     onAddProduct: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipe: (MealType, RecipeEntity, Double) -> Unit,
     onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double) -> Unit = { _, _, _, _, _, _, _ -> },
+    onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -89,6 +92,7 @@ fun AddFoodToMealSheet(
     var selectedProductCatId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedRecipeCatId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedMeal by rememberSaveable { mutableStateOf(targetMeal) }
+    var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
 
     var pendingProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var pendingRecipe by remember { mutableStateOf<RecipeEntity?>(null) }
@@ -97,7 +101,9 @@ fun AddFoodToMealSheet(
     val filteredProducts = remember(products, searchQuery, selectedProductCatId) {
         products.filter { item ->
             (selectedProductCatId == null || item.product.categoryId == selectedProductCatId) &&
-                (searchQuery.isBlank() || item.product.name.contains(searchQuery, ignoreCase = true))
+                (searchQuery.isBlank() ||
+                    item.product.name.contains(searchQuery, ignoreCase = true) ||
+                    (item.product.barcode?.contains(searchQuery.trim(), ignoreCase = true) == true))
         }
     }
 
@@ -199,8 +205,22 @@ fun AddFoodToMealSheet(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Поиск по названию...") },
+                    placeholder = { Text("Поиск по названию или штрихкоду...") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = if (onLookupBarcode != null) {
+                        {
+                            IconButton(
+                                onClick = { showBarcodeScanner = true },
+                                modifier = Modifier.testTag("add_food_barcode_btn")
+                            ) {
+                                Icon(
+                                    Icons.Rounded.QrCodeScanner,
+                                    contentDescription = "Сканировать штрихкод",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    } else null,
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -396,6 +416,18 @@ fun AddFoodToMealSheet(
                 }
             }
         }
+    }
+
+    if (showBarcodeScanner && onLookupBarcode != null) {
+        BarcodeScannerSheet(
+            onLookupBarcode = onLookupBarcode,
+            onProductFound = { foundProduct ->
+                showBarcodeScanner = false
+                pendingDefaultGrams = null
+                pendingProduct = foundProduct
+            },
+            onDismiss = { showBarcodeScanner = false }
+        )
     }
 
     pendingProduct?.let { product ->

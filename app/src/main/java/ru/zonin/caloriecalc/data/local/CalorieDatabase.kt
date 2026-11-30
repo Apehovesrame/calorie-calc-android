@@ -45,7 +45,7 @@ import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
         ActivityLogEntity::class,
         DailyNoteEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -100,6 +100,13 @@ abstract class CalorieDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE products ADD COLUMN barcode TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_products_barcode ON products(barcode)")
+            }
+        }
+
         /** Возвращает потокобезопасный синглтон базы данных. */
         fun getInstance(context: Context): CalorieDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -108,7 +115,7 @@ abstract class CalorieDatabase : RoomDatabase() {
                     CalorieDatabase::class.java,
                     "calorie_calc.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -119,7 +119,21 @@ data class ProductDto(
     val fatPer100g: Double,
     val carbsPer100g: Double,
     val fiberPer100g: Double,
-    val defaultServingG: Int
+    val defaultServingG: Int,
+    val barcode: String? = null
+)
+
+/** Запрос импорта продукта по штрихкоду (`POST /api/products/import-barcode`). */
+data class ImportBarcodeProductRequestDto(
+    val barcode: String,
+    val name: String,
+    val categoryId: Long? = null,
+    val caloriesPer100g: Double,
+    val proteinPer100g: Double,
+    val fatPer100g: Double,
+    val carbsPer100g: Double,
+    val fiberPer100g: Double,
+    val defaultServingG: Int? = 100
 )
 
 /** DTO ингредиента в составе рецепта. */
@@ -265,6 +279,23 @@ data class UpsertDailyNoteRequestDto(
     val noteText: String = ""
 )
 
+/** DTO состояния таймера интервального голодания (`GET/PUT /api/tracking/fasting`). */
+data class FastingStateDto(
+    val protocol: String,
+    val fastingHours: Int,
+    val eatingHours: Int,
+    val active: Boolean,
+    val startedAtEpochMs: Long? = null
+)
+
+data class UpdateFastingStateRequestDto(
+    val protocol: String,
+    val fastingHours: Int,
+    val eatingHours: Int,
+    val active: Boolean,
+    val startedAtEpochMs: Long? = null
+)
+
 /** DTO записи трекера воды (`GET/POST /api/tracking/water`). */
 data class WaterLogDto(
     val id: Long? = null,
@@ -387,6 +418,17 @@ interface SpringCalorieApi {
         @Query("categoryId") categoryId: Long? = null,
         @Query("query") query: String? = null
     ): Response<List<ProductDto>>
+
+    @GET("api/products/barcode/{barcode}")
+    suspend fun getProductByBarcode(
+        @Path("barcode") barcode: String
+    ): Response<ProductDto>
+
+    @POST("api/products/import-barcode")
+    suspend fun importProductByBarcode(
+        @Header("Authorization") bearerToken: String,
+        @Body request: ImportBarcodeProductRequestDto
+    ): Response<ProductDto>
 
     @GET("api/recipes")
     suspend fun getRecipes(
@@ -530,6 +572,17 @@ interface SpringCalorieApi {
         @Header("Authorization") bearerToken: String,
         @Body request: UpsertDailyNoteRequestDto
     ): Response<DailyNoteDto>
+
+    @GET("api/tracking/fasting")
+    suspend fun getFastingState(
+        @Header("Authorization") bearerToken: String
+    ): Response<FastingStateDto>
+
+    @PUT("api/tracking/fasting")
+    suspend fun updateFastingState(
+        @Header("Authorization") bearerToken: String,
+        @Body request: UpdateFastingStateRequestDto
+    ): Response<FastingStateDto>
 
     @GET("api/reports/export")
     suspend fun exportReport(

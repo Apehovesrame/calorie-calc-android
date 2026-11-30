@@ -23,8 +23,10 @@ import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
 import ru.zonin.caloriecalc.data.preferences.AppPreferences
 import ru.zonin.caloriecalc.data.preferences.AppSettings
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
+import ru.zonin.caloriecalc.data.preferences.FastingState
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import ru.zonin.caloriecalc.data.remote.NotificationStatusDto
+import ru.zonin.caloriecalc.data.remote.OpenFoodFactsClient
 import ru.zonin.caloriecalc.data.remote.RetrofitProvider
 import ru.zonin.caloriecalc.data.remote.SpringBackendSyncClient
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
@@ -327,6 +329,27 @@ class CalorieRepository(
     suspend fun updateDiarySettings(diarySettings: DiarySettings) =
         preferences.updateDiarySettings(diarySettings)
 
+    suspend fun setFastingState(state: FastingState) {
+        preferences.setFastingState(state)
+        springSync.pushFastingState(state)
+    }
+
+    suspend fun addManualSteps(delta: Int) {
+        val current = preferences.settingsFlow.first().stepCounter
+        val todayIso = LocalDate.now().toString()
+        val baseToday = if (current.dateIso == todayIso) current.todaySteps else 0
+        val nextToday = (baseToday + delta).coerceIn(0, 150_000)
+        val newBaseline = if (current.baselineSteps >= 0f && current.dateIso == todayIso) {
+            current.baselineSteps - (nextToday - baseToday).toFloat()
+        } else {
+            current.baselineSteps
+        }
+        preferences.updateStepCounterState(todayIso, newBaseline, nextToday)
+    }
+
+    suspend fun setDailyStepGoal(goalSteps: Int) =
+        preferences.setDailyStepGoal(goalSteps)
+
     suspend fun setDataSourceConfig(mode: DataSourceMode, baseUrl: String) =
         preferences.setDataSourceConfig(mode, baseUrl)
 
@@ -390,6 +413,63 @@ class CalorieRepository(
         val id = categoryDao.insertCategory(CategoryEntity(name = name.trim(), type = type))
         springSync.pushAdminCategory(name, type)
         return id
+    }
+
+    /**
+     * Ищет продукт по штрихкоду в локальной Room БД, при отсутствии проверяет Spring API
+     * и бесплатный открытый справочник Open Food Facts, после чего кэширует найденный продукт локально.
+     */
+    suspend fun lookupProductByBarcode(rawBarcode: String): Result<ProductEntity> {
+        val clean = rawBarcode.trim().filter { it.isLetterOrDigit() }
+        if (clean.length < 4) {
+            return Result.failure(IllegalArgumentException("Укажите корректный штрихкод (от 4 символов)"))
+        }
+        productDao.findByBarcode(clean)?.let { return Result.success(it) }
+
+        val categories = categoryDao.getAllCategories()
+        val prodCategories = categories.filter { it.type == CategoryType.PRODUCT }
+        val fallbackCatId = prodCategories.firstOrNull()?.id
+            ?: categories.firstOrNull()?.id
+            ?: categoryDao.insertCategory(CategoryEntity(name = "Продукты", type = CategoryType.PRODUCT, iconKey = "category"))
+
+        springSync.fetchRemoteBarcodeProduct(clean)?.let { dto ->
+            val entity = ProductEntity(
+                name = dto.name,
+                categoryId = fallbackCatId,
+                caloriesPer100g = dto.caloriesPer100g,
+                proteinPer100g = dto.proteinPer100g,
+                fatPer100g = dto.fatPer100g,
+                carbsPer100g = dto.carbsPer100g,
+                fiberPer100g = dto.fiberPer100g,
+                defaultServingG = dto.defaultServingG.coerceIn(1, 2000),
+                barcode = clean,
+                isVerified = true
+            )
+            val id = productDao.insertProduct(entity)
+            return Result.success(entity.copy(id = id))
+        }
+
+        val off = OpenFoodFactsClient.fetchByBarcode(clean)
+            ?: return Result.failure(
+                IllegalStateException("Продукт со штрихкодом $clean не найден ни в базе, ни в Open Food Facts")
+            )
+
+        val entity = ProductEntity(
+            name = off.name,
+            categoryId = fallbackCatId,
+            caloriesPer100g = off.caloriesPer100g,
+            proteinPer100g = off.proteinPer100g,
+            fatPer100g = off.fatPer100g,
+            carbsPer100g = off.carbsPer100g,
+            fiberPer100g = off.fiberPer100g,
+            defaultServingG = off.defaultServingG,
+            barcode = clean,
+            isVerified = false
+        )
+        val insertedId = productDao.insertProduct(entity)
+        val saved = entity.copy(id = insertedId)
+        springSync.pushImportBarcodeProduct(saved)
+        return Result.success(saved)
     }
 
     // --- Рецепты и конструктор блюд ---
