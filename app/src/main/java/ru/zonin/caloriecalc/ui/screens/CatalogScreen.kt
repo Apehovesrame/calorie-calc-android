@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,11 +65,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductWithCategory
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeFullDetails
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
+import ru.zonin.caloriecalc.data.remote.OpenFoodFactsProduct
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
 import ru.zonin.caloriecalc.domain.validation.InputValidators
@@ -110,14 +113,22 @@ fun CatalogScreen(
     onSaveRecipeFromBuilder: () -> Unit,
     onAddProductToMeal: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipeToMeal: (MealType, RecipeEntity, Double) -> Unit,
-    onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null
+    onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null,
+    onSearchExternalFood: (suspend (String) -> Result<List<OpenFoodFactsProduct>>)? = null,
+    onImportExternalFood: (suspend (OpenFoodFactsProduct) -> Result<ProductEntity>)? = null
 ) {
     val colors = LocalNutritionColors.current
+    val coroutineScope = rememberCoroutineScope()
     var activeSegment by rememberSaveable { mutableIntStateOf(0) } // 0 = Продукты, 1 = Рецепты
     var quickAddProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var quickAddRecipe by remember { mutableStateOf<RecipeEntity?>(null) }
     var chosenMeal by rememberSaveable { mutableStateOf(MealType.LUNCH) }
     var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
+
+    var externalResults by remember { mutableStateOf<List<OpenFoodFactsProduct>>(emptyList()) }
+    var externalSearching by remember { mutableStateOf(false) }
+    var externalError by remember { mutableStateOf<String?>(null) }
+    var externalImportingKey by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         floatingActionButton = {
@@ -159,7 +170,11 @@ fun CatalogScreen(
             if (activeSegment == 0) {
                 OutlinedTextField(
                     value = catalogState.productQuery,
-                    onValueChange = onProductQueryChange,
+                    onValueChange = {
+                        externalResults = emptyList()
+                        externalError = null
+                        onProductQueryChange(it)
+                    },
                     placeholder = { Text("Поиск продукта или штрихкода...") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = if (onLookupBarcode != null) {
@@ -255,6 +270,56 @@ fun CatalogScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    if (onSearchExternalFood != null && catalogState.productQuery.trim().length >= 2) {
+                        item(key = "catalog_off_search_trigger") {
+                            OpenFoodFactsSearchTrigger(
+                                query = catalogState.productQuery.trim(),
+                                isSearching = externalSearching,
+                                errorText = externalError,
+                                onSearchClick = {
+                                    coroutineScope.launch {
+                                        externalSearching = true
+                                        externalError = null
+                                        onSearchExternalFood(catalogState.productQuery.trim())
+                                            .onSuccess { list ->
+                                                externalResults = list
+                                                if (list.isEmpty()) {
+                                                    externalError = "В Open Food Facts по «${catalogState.productQuery.trim()}» ничего не найдено"
+                                                }
+                                            }
+                                            .onFailure { err ->
+                                                externalError = err.localizedMessage ?: "Ошибка поиска Open Food Facts"
+                                            }
+                                        externalSearching = false
+                                    }
+                                }
+                            )
+                        }
+                        items(externalResults, key = { "cat_ext_${it.barcode}_${it.name}" }) { ext ->
+                            val itemKey = "${ext.barcode}_${ext.name}"
+                            ExternalOpenFoodFactsCard(
+                                item = ext,
+                                importing = externalImportingKey == itemKey,
+                                onImportClick = {
+                                    if (onImportExternalFood != null) {
+                                        coroutineScope.launch {
+                                            externalImportingKey = itemKey
+                                            onImportExternalFood(ext)
+                                                .onSuccess { saved ->
+                                                    externalResults = emptyList()
+                                                    quickAddProduct = saved
+                                                }
+                                                .onFailure { err ->
+                                                    externalError = err.localizedMessage ?: "Не удалось сохранить продукт"
+                                                }
+                                            externalImportingKey = null
+                                        }
+                                    }
+                                }
+                            )
                         }
                     }
                 }

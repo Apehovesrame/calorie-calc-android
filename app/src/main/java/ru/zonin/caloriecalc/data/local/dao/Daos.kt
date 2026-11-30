@@ -110,6 +110,9 @@ interface ProductDao {
     @Query("SELECT * FROM products WHERE barcode = :barcode LIMIT 1")
     suspend fun findByBarcode(barcode: String): ProductEntity?
 
+    @Query("SELECT * FROM products WHERE LOWER(name) = LOWER(:name) LIMIT 1")
+    suspend fun findByNameIgnoreCase(name: String): ProductEntity?
+
     @Query("SELECT * FROM products ORDER BY name ASC")
     suspend fun getAllProducts(): List<ProductEntity>
 

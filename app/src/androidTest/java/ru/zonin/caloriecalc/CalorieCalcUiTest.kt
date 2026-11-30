@@ -174,6 +174,11 @@ class CalorieCalcUiTest {
             composeRule.onAllNodesWithText("Овсяные хлопья Геркулес").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Отмена").performClick()
+        composeRule.onNodeWithTag("catalog_product_search").performTextInput("Борщ")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Борщ с говядиной").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("catalog_product_search").performTextClearance()
         composeRule.onNodeWithTag("catalog_product_search").performTextInput("Яблоко")
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Яблоко").fetchSemanticsNodes().isNotEmpty()

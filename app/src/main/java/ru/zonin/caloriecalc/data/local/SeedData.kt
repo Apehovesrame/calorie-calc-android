@@ -1,5 +1,7 @@
 package ru.zonin.caloriecalc.data.local
 
+import android.content.Context
+import com.google.gson.JsonParser
 import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
@@ -472,5 +474,98 @@ object SeedData {
                 noteText = "Хорошее самочувствие, держу баланс воды и клетчатки."
             )
         )
+    }
+
+    /**
+     * Идемпотентно дополняет локальную базу расширенным справочником продуктов из `assets/products_catalog_ru.json`
+     * и проставляет недостающие штрихкоды базовым позициям при обновлении существующих установок.
+     */
+    suspend fun syncBundledCatalogFromAssets(database: CalorieDatabase, context: Context?) {
+        if (context == null) return
+        val categoryDao = database.categoryDao()
+        val productDao = database.productDao()
+
+        val categoriesMap = categoryDao.getAllCategories()
+            .filter { it.type == CategoryType.PRODUCT }
+            .associateBy { it.name.trim().lowercase() }
+            .toMutableMap()
+
+        val existingProducts = productDao.getAllProducts()
+        val byName = existingProducts.associateBy { it.name.trim().lowercase() }.toMutableMap()
+        val usedBarcodes = existingProducts.mapNotNull { it.barcode?.trim()?.takeIf(String::isNotBlank) }.toMutableSet()
+
+        val coreBarcodes = mapOf(
+            "овсяные хлопья геркулес" to "4607025390011",
+            "молоко 2.5%" to "4607025390028",
+            "банан" to "4607025390035"
+        )
+        for ((nameKey, code) in coreBarcodes) {
+            val existing = byName[nameKey] ?: continue
+            if (existing.barcode.isNullOrBlank() && usedBarcodes.add(code)) {
+                productDao.updateProduct(existing.copy(barcode = code))
+            }
+        }
+
+        val jsonText = runCatching {
+            context.assets.open("products_catalog_ru.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrNull() ?: return
+
+        val array = runCatching { JsonParser.parseString(jsonText).asJsonArray }.getOrNull() ?: return
+        val toInsert = mutableListOf<ProductEntity>()
+
+        for (el in array) {
+            if (!el.isJsonObject) continue
+            val obj = el.asJsonObject
+            val name = obj.get("name")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+            val catName = obj.get("category")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+            if (name.isEmpty() || catName.isEmpty()) continue
+
+            val barcode = obj.get("barcode")?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotEmpty() }
+            val nameKey = name.lowercase()
+            val existing = byName[nameKey]
+            if (existing != null) {
+                if (barcode != null && existing.barcode.isNullOrBlank() && usedBarcodes.add(barcode)) {
+                    productDao.updateProduct(existing.copy(barcode = barcode))
+                }
+                continue
+            }
+            if (barcode != null && barcode in usedBarcodes) continue
+
+            val catKey = catName.lowercase()
+            val category = categoriesMap[catKey] ?: run {
+                val created = CategoryEntity(name = catName, type = CategoryType.PRODUCT, iconKey = iconKeyForCategory(catKey))
+                val newId = categoryDao.insertCategory(created)
+                created.copy(id = newId).also { categoriesMap[catKey] = it }
+            }
+
+            val entity = ProductEntity(
+                name = name,
+                categoryId = category.id,
+                caloriesPer100g = obj.get("calories")?.asDouble ?: 0.0,
+                proteinPer100g = obj.get("protein")?.asDouble ?: 0.0,
+                fatPer100g = obj.get("fat")?.asDouble ?: 0.0,
+                carbsPer100g = obj.get("carbs")?.asDouble ?: 0.0,
+                fiberPer100g = obj.get("fiber")?.asDouble ?: 0.0,
+                defaultServingG = (obj.get("serving")?.asInt ?: 100).coerceIn(1, 2000),
+                barcode = barcode,
+                isVerified = true
+            )
+            toInsert += entity
+            byName[nameKey] = entity
+            if (barcode != null) usedBarcodes += barcode
+        }
+
+        if (toInsert.isNotEmpty()) {
+            productDao.insertProducts(toInsert)
+        }
+    }
+
+    private fun iconKeyForCategory(lowerName: String): String = when {
+        "хлеб" in lowerName -> "bakery"
+        "напит" in lowerName -> "drink"
+        "бобов" in lowerName || "гриб" in lowerName -> "legumes"
+        "слад" in lowerName || "перекус" in lowerName -> "sweets"
+        "готов" in lowerName || "блюд" in lowerName -> "dish"
+        else -> "category"
     }
 }

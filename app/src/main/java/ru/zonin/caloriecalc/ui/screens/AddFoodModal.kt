@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -31,12 +32,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,12 +58,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductWithCategory
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeWithCategory
+import ru.zonin.caloriecalc.data.remote.OpenFoodFactsProduct
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.model.DiaryItemType
 import ru.zonin.caloriecalc.domain.model.MealType
@@ -84,15 +90,23 @@ fun AddFoodToMealSheet(
     onAddRecipe: (MealType, RecipeEntity, Double) -> Unit,
     onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double) -> Unit = { _, _, _, _, _, _, _ -> },
     onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null,
+    onSearchExternalFood: (suspend (String) -> Result<List<OpenFoodFactsProduct>>)? = null,
+    onImportExternalFood: (suspend (OpenFoodFactsProduct) -> Result<ProductEntity>)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedProductCatId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedRecipeCatId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedMeal by rememberSaveable { mutableStateOf(targetMeal) }
     var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
+
+    var externalResults by remember { mutableStateOf<List<OpenFoodFactsProduct>>(emptyList()) }
+    var externalSearching by remember { mutableStateOf(false) }
+    var externalError by remember { mutableStateOf<String?>(null) }
+    var externalImportingKey by remember { mutableStateOf<String?>(null) }
 
     var pendingProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var pendingRecipe by remember { mutableStateOf<RecipeEntity?>(null) }
@@ -204,7 +218,11 @@ fun AddFoodToMealSheet(
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    onValueChange = {
+                        searchQuery = it
+                        externalResults = emptyList()
+                        externalError = null
+                    },
                     placeholder = { Text("Поиск по названию или штрихкоду...") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = if (onLookupBarcode != null) {
@@ -321,6 +339,57 @@ fun AddFoodToMealSheet(
                                     }
                                     Icon(Icons.Rounded.Add, contentDescription = "Выбрать", tint = MaterialTheme.colorScheme.primary)
                                 }
+                            }
+                        }
+
+                        if (onSearchExternalFood != null && searchQuery.trim().length >= 2) {
+                            item(key = "off_search_trigger") {
+                                OpenFoodFactsSearchTrigger(
+                                    query = searchQuery.trim(),
+                                    isSearching = externalSearching,
+                                    errorText = externalError,
+                                    onSearchClick = {
+                                        coroutineScope.launch {
+                                            externalSearching = true
+                                            externalError = null
+                                            onSearchExternalFood(searchQuery.trim())
+                                                .onSuccess { list ->
+                                                    externalResults = list
+                                                    if (list.isEmpty()) {
+                                                        externalError = "В Open Food Facts по «${searchQuery.trim()}» ничего не найдено"
+                                                    }
+                                                }
+                                                .onFailure { err ->
+                                                    externalError = err.localizedMessage ?: "Ошибка поиска Open Food Facts"
+                                                }
+                                            externalSearching = false
+                                        }
+                                    }
+                                )
+                            }
+                            items(externalResults, key = { "ext_${it.barcode}_${it.name}" }) { ext ->
+                                val itemKey = "${ext.barcode}_${ext.name}"
+                                ExternalOpenFoodFactsCard(
+                                    item = ext,
+                                    importing = externalImportingKey == itemKey,
+                                    onImportClick = {
+                                        if (onImportExternalFood != null) {
+                                            coroutineScope.launch {
+                                                externalImportingKey = itemKey
+                                                onImportExternalFood(ext)
+                                                    .onSuccess { saved ->
+                                                        externalResults = emptyList()
+                                                        pendingDefaultGrams = null
+                                                        pendingProduct = saved
+                                                    }
+                                                    .onFailure { err ->
+                                                        externalError = err.localizedMessage ?: "Не удалось сохранить продукт"
+                                                    }
+                                                externalImportingKey = null
+                                            }
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
@@ -518,6 +587,82 @@ private fun PickerEmptyMessage(message: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 16.dp, horizontal = 4.dp)
     )
+}
+
+/** Кнопка запуска живого поиска продуктов в базе Open Food Facts по текущему текстовому запросу. */
+@Composable
+fun OpenFoodFactsSearchTrigger(
+    query: String,
+    isSearching: Boolean,
+    errorText: String?,
+    onSearchClick: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = onSearchClick,
+            enabled = !isSearching && query.trim().length >= 2,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("off_search_trigger_btn"),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (isSearching) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Ищем в Open Food Facts...")
+            } else {
+                Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Найти «${query.take(24)}» в Open Food Facts")
+            }
+        }
+        if (!errorText.isNullOrBlank()) {
+            Text(errorText, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Карточка результата из внешней базы Open Food Facts с КБЖУ и кнопкой импорта. */
+@Composable
+fun ExternalOpenFoodFactsCard(
+    item: OpenFoodFactsProduct,
+    importing: Boolean,
+    onImportClick: () -> Unit
+) {
+    val colors = LocalNutritionColors.current
+    Card(
+        onClick = { if (!importing) onImportClick() },
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(item.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Open Food Facts • ${item.categoryName} • ${item.caloriesPer100g.roundToInt()} ккал / 100 г",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MacroPill("Б", "${item.proteinPer100g}", colors.protein)
+                    MacroPill("Ж", "${item.fatPer100g}", colors.fat)
+                    MacroPill("У", "${item.carbsPer100g}", colors.carbs)
+                }
+            }
+            if (importing) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Rounded.Add, contentDescription = "Импортировать", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
 }
 
 /**

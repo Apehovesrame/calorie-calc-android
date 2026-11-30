@@ -83,6 +83,7 @@ import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
 import ru.zonin.caloriecalc.data.preferences.FastingState
 import ru.zonin.caloriecalc.data.preferences.StepCounterState
+import ru.zonin.caloriecalc.data.remote.OpenFoodFactsProduct
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.MealType
@@ -125,6 +126,8 @@ fun DiaryScreen(
     onAddManualSteps: (Int) -> Unit = {},
     onSetDailyStepGoal: (Int) -> Unit = {},
     onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null,
+    onSearchExternalFood: (suspend (String) -> Result<List<OpenFoodFactsProduct>>)? = null,
+    onImportExternalFood: (suspend (OpenFoodFactsProduct) -> Result<ProductEntity>)? = null,
     onUpdateGoal: (FitnessGoal) -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onSelectDate: (LocalDate) -> Unit,
@@ -529,6 +532,8 @@ fun DiaryScreen(
             onAddRecipe = onAddRecipeToMeal,
             onAddQuickCalories = onAddQuickCalories,
             onLookupBarcode = onLookupBarcode,
+            onSearchExternalFood = onSearchExternalFood,
+            onImportExternalFood = onImportExternalFood,
             onDismiss = { pickerMeal = null }
         )
     }

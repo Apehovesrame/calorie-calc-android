@@ -123,9 +123,9 @@ data class ProductDto(
     val barcode: String? = null
 )
 
-/** Запрос импорта продукта по штрихкоду (`POST /api/products/import-barcode`). */
+/** Запрос импорта продукта по штрихкоду или поиску (`POST /api/products/import-barcode`). */
 data class ImportBarcodeProductRequestDto(
-    val barcode: String,
+    val barcode: String? = null,
     val name: String,
     val categoryId: Long? = null,
     val caloriesPer100g: Double,
@@ -133,7 +133,8 @@ data class ImportBarcodeProductRequestDto(
     val fatPer100g: Double,
     val carbsPer100g: Double,
     val fiberPer100g: Double,
-    val defaultServingG: Int? = 100
+    val defaultServingG: Int? = 100,
+    val categoryName: String? = null
 )
 
 /** DTO ингредиента в составе рецепта. */

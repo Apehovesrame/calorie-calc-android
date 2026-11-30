@@ -822,11 +822,12 @@ class SpringBackendSyncClient(
     suspend fun pushImportBarcodeProduct(product: ProductEntity): ProductDto? {
         val (api, bearer) = activeContext() ?: return null
         return runCatching {
+            val localCat = categoryDao.getAllCategories().firstOrNull { it.id == product.categoryId }
             val remoteCatId = resolveRemoteCategoryId(api, product.categoryId)
             val resp = api.importProductByBarcode(
                 bearer,
                 ImportBarcodeProductRequestDto(
-                    barcode = product.barcode ?: return null,
+                    barcode = product.barcode,
                     name = product.name,
                     categoryId = remoteCatId,
                     caloriesPer100g = product.caloriesPer100g,
@@ -834,7 +835,8 @@ class SpringBackendSyncClient(
                     fatPer100g = product.fatPer100g,
                     carbsPer100g = product.carbsPer100g,
                     fiberPer100g = product.fiberPer100g,
-                    defaultServingG = product.defaultServingG
+                    defaultServingG = product.defaultServingG,
+                    categoryName = localCat?.name
                 )
             )
             if (resp.isSuccessful) resp.body() else null

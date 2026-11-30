@@ -1,5 +1,6 @@
 package ru.zonin.caloriecalc.data.repository
 
+import android.content.Context
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import ru.zonin.caloriecalc.data.export.ReportExporter
@@ -27,6 +28,7 @@ import ru.zonin.caloriecalc.data.preferences.FastingState
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import ru.zonin.caloriecalc.data.remote.NotificationStatusDto
 import ru.zonin.caloriecalc.data.remote.OpenFoodFactsClient
+import ru.zonin.caloriecalc.data.remote.OpenFoodFactsProduct
 import ru.zonin.caloriecalc.data.remote.RetrofitProvider
 import ru.zonin.caloriecalc.data.remote.SpringBackendSyncClient
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
@@ -75,7 +77,8 @@ data class SqlQueryResult(
 class CalorieRepository(
     private val database: CalorieDatabase,
     private val preferences: AppPreferences,
-    private val reportExporter: ReportExporter
+    private val reportExporter: ReportExporter,
+    private val appContext: Context? = null
 ) {
     private val userDao = database.userDao()
     private val categoryDao = database.categoryDao()
@@ -88,9 +91,10 @@ class CalorieRepository(
 
     val settingsFlow: Flow<AppSettings> = preferences.settingsFlow
 
-    /** Инициализирует стартовые данные при первом запуске. */
+    /** Инициализирует стартовые данные и дозагружает встроенный каталог продуктов. */
     suspend fun ensureSeeded() {
         SeedData.populateIfEmpty(database)
+        SeedData.syncBundledCatalogFromAssets(database, appContext)
     }
 
     // --- Авторизация и профиль ---
@@ -426,16 +430,11 @@ class CalorieRepository(
         }
         productDao.findByBarcode(clean)?.let { return Result.success(it) }
 
-        val categories = categoryDao.getAllCategories()
-        val prodCategories = categories.filter { it.type == CategoryType.PRODUCT }
-        val fallbackCatId = prodCategories.firstOrNull()?.id
-            ?: categories.firstOrNull()?.id
-            ?: categoryDao.insertCategory(CategoryEntity(name = "Продукты", type = CategoryType.PRODUCT, iconKey = "category"))
-
         springSync.fetchRemoteBarcodeProduct(clean)?.let { dto ->
+            val catId = resolveOrCreateProductCategoryId(dto.categoryName)
             val entity = ProductEntity(
                 name = dto.name,
-                categoryId = fallbackCatId,
+                categoryId = catId,
                 caloriesPer100g = dto.caloriesPer100g,
                 proteinPer100g = dto.proteinPer100g,
                 fatPer100g = dto.fatPer100g,
@@ -454,22 +453,72 @@ class CalorieRepository(
                 IllegalStateException("Продукт со штрихкодом $clean не найден ни в базе, ни в Open Food Facts")
             )
 
+        return Result.success(upsertImportedExternalProduct(off, barcodeOverride = clean))
+    }
+
+    /** Ищет продукты по названию во внешней базе Open Food Facts RU. */
+    suspend fun searchOpenFoodFacts(query: String): Result<List<OpenFoodFactsProduct>> {
+        val clean = query.trim()
+        if (clean.length < 2) {
+            return Result.failure(IllegalArgumentException("Введите минимум 2 символа для поиска"))
+        }
+        return runCatching { OpenFoodFactsClient.searchByName(clean) }
+    }
+
+    /** Сохраняет найденный в Open Food Facts продукт в локальный справочник Room и на сервер Spring. */
+    suspend fun importExternalProduct(ext: OpenFoodFactsProduct): Result<ProductEntity> {
+        return runCatching { upsertImportedExternalProduct(ext) }
+    }
+
+    private suspend fun resolveOrCreateProductCategoryId(preferredName: String?): Long {
+        val categories = categoryDao.getAllCategories()
+        val prodCategories = categories.filter { it.type == CategoryType.PRODUCT }
+        if (!preferredName.isNullOrBlank()) {
+            prodCategories.firstOrNull { it.name.equals(preferredName.trim(), ignoreCase = true) }?.let {
+                return it.id
+            }
+        }
+        return prodCategories.firstOrNull()?.id
+            ?: categories.firstOrNull()?.id
+            ?: categoryDao.insertCategory(CategoryEntity(name = "Продукты", type = CategoryType.PRODUCT, iconKey = "category"))
+    }
+
+    private suspend fun upsertImportedExternalProduct(
+        ext: OpenFoodFactsProduct,
+        barcodeOverride: String? = null
+    ): ProductEntity {
+        val cleanBarcode = (barcodeOverride ?: ext.barcode).trim().takeIf { it.isNotEmpty() }
+        if (cleanBarcode != null) {
+            productDao.findByBarcode(cleanBarcode)?.let { return it }
+        }
+        val cleanName = ext.name.trim()
+        productDao.findByNameIgnoreCase(cleanName)?.let { existing ->
+            if (cleanBarcode != null && existing.barcode.isNullOrBlank()) {
+                val updated = existing.copy(barcode = cleanBarcode)
+                productDao.updateProduct(updated)
+                springSync.pushImportBarcodeProduct(updated)
+                return updated
+            }
+            return existing
+        }
+
+        val catId = resolveOrCreateProductCategoryId(ext.categoryName)
         val entity = ProductEntity(
-            name = off.name,
-            categoryId = fallbackCatId,
-            caloriesPer100g = off.caloriesPer100g,
-            proteinPer100g = off.proteinPer100g,
-            fatPer100g = off.fatPer100g,
-            carbsPer100g = off.carbsPer100g,
-            fiberPer100g = off.fiberPer100g,
-            defaultServingG = off.defaultServingG,
-            barcode = clean,
+            name = cleanName,
+            categoryId = catId,
+            caloriesPer100g = ext.caloriesPer100g,
+            proteinPer100g = ext.proteinPer100g,
+            fatPer100g = ext.fatPer100g,
+            carbsPer100g = ext.carbsPer100g,
+            fiberPer100g = ext.fiberPer100g,
+            defaultServingG = ext.defaultServingG.coerceIn(1, 2000),
+            barcode = cleanBarcode,
             isVerified = false
         )
         val insertedId = productDao.insertProduct(entity)
         val saved = entity.copy(id = insertedId)
         springSync.pushImportBarcodeProduct(saved)
-        return Result.success(saved)
+        return saved
     }
 
     // --- Рецепты и конструктор блюд ---

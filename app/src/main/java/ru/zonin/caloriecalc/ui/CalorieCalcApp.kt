@@ -254,6 +254,8 @@ fun CalorieCalcApp(
                                     onAddManualSteps = { appViewModel.addManualSteps(it) },
                                     onSetDailyStepGoal = { appViewModel.setDailyStepGoal(it) },
                                     onLookupBarcode = { barcode -> repository.lookupProductByBarcode(barcode) },
+                                    onSearchExternalFood = { q -> repository.searchOpenFoodFacts(q) },
+                                    onImportExternalFood = { ext -> repository.importExternalProduct(ext) },
                                     onUpdateGoal = { goal ->
                                         appViewModel.updateProfileParameters(
                                             userId = currentUser.id,
@@ -352,7 +354,9 @@ fun CalorieCalcApp(
                                     onAddRecipeToMeal = { meal, rec, grams ->
                                         diaryViewModel.addRecipeToMeal(meal, rec, grams)
                                     },
-                                    onLookupBarcode = { barcode -> repository.lookupProductByBarcode(barcode) }
+                                    onLookupBarcode = { barcode -> repository.lookupProductByBarcode(barcode) },
+                                    onSearchExternalFood = { q -> repository.searchOpenFoodFacts(q) },
+                                    onImportExternalFood = { ext -> repository.importExternalProduct(ext) }
                                 )
                             }
 

@@ -54,6 +54,40 @@ class OpenFoodFactsAndStepsTest {
     }
 
     @Test
+    fun parseOpenFoodFactsSearchFiltersInvalidAndMapsRussianCategory() {
+        val searchJson = """
+            {
+              "products": [
+                {
+                  "code": "4607053473780",
+                  "product_name_ru": "Кефир 2,5%",
+                  "brands": "Простоквашино",
+                  "categories_tags": ["en:dairies"],
+                  "serving_quantity": 250,
+                  "nutriments": {
+                    "energy-kcal_100g": 50,
+                    "proteins_100g": 2.8,
+                    "fat_100g": 2.5,
+                    "carbohydrates_100g": 4.0
+                  }
+                },
+                {
+                  "code": "0000000000001",
+                  "product_name": "Пустой товар без КБЖУ",
+                  "nutriments": {}
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = OpenFoodFactsClient.parseSearchJsonString(searchJson)
+        assertEquals(1, parsed.size)
+        assertEquals("Кефир 2,5% (Простоквашино)", parsed.first().name)
+        assertEquals("Молочные и яйца", parsed.first().categoryName)
+        assertEquals(50.0, parsed.first().caloriesPer100g, 0.1)
+        assertEquals(250, parsed.first().defaultServingG)
+    }
+
+    @Test
     fun stepCounterHandlesNewDaySameDayAndDeviceRebootCleanly() {
         // 1. Смена даты сбрасывает базовую отметку и обнуляет шаги дня
         val newDay = StepCounterCalculator.computeNormalizedSteps(

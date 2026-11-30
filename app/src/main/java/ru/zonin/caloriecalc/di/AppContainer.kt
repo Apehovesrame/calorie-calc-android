@@ -20,6 +20,7 @@ class AppContainer(context: Context) {
     val repository: CalorieRepository = CalorieRepository(
         database = database,
         preferences = preferences,
-        reportExporter = reportExporter
+        reportExporter = reportExporter,
+        appContext = context.applicationContext
     )
 }
