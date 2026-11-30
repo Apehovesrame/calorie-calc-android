@@ -456,13 +456,19 @@ class CalorieRepository(
         return Result.success(upsertImportedExternalProduct(off, barcodeOverride = clean))
     }
 
-    /** Ищет продукты по названию во внешней базе Open Food Facts RU. */
+    /** Ищет продукты по названию во внешней базе Open Food Facts. */
     suspend fun searchOpenFoodFacts(query: String): Result<List<OpenFoodFactsProduct>> {
         val clean = query.trim()
         if (clean.length < 2) {
             return Result.failure(IllegalArgumentException("Введите минимум 2 символа для поиска"))
         }
-        return runCatching { OpenFoodFactsClient.searchByName(clean) }
+        return try {
+            Result.success(OpenFoodFactsClient.searchByName(clean))
+        } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
     }
 
     /** Сохраняет найденный в Open Food Facts продукт в локальный справочник Room и на сервер Spring. */

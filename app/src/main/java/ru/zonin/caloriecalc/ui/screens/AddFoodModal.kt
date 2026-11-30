@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
@@ -107,6 +109,23 @@ fun AddFoodToMealSheet(
     var externalSearching by remember { mutableStateOf(false) }
     var externalError by remember { mutableStateOf<String?>(null) }
     var externalImportingKey by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(searchQuery, selectedTab, onSearchExternalFood) {
+        val q = searchQuery.trim()
+        if (onSearchExternalFood != null && selectedTab == 0 && q.length >= 3 && !q.all(Char::isDigit)) {
+            delay(450)
+            externalSearching = true
+            externalError = null
+            onSearchExternalFood(q)
+                .onSuccess { list ->
+                    externalResults = filterUnimportedExternalProducts(list, products)
+                }
+                .onFailure { err ->
+                    externalError = err.localizedMessage ?: "Ошибка поиска Open Food Facts"
+                }
+            externalSearching = false
+        }
+    }
 
     var pendingProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var pendingRecipe by remember { mutableStateOf<RecipeEntity?>(null) }
@@ -354,9 +373,10 @@ fun AddFoodToMealSheet(
                                             externalError = null
                                             onSearchExternalFood(searchQuery.trim())
                                                 .onSuccess { list ->
-                                                    externalResults = list
-                                                    if (list.isEmpty()) {
-                                                        externalError = "В Open Food Facts по «${searchQuery.trim()}» ничего не найдено"
+                                                    val filteredExt = filterUnimportedExternalProducts(list, products)
+                                                    externalResults = filteredExt
+                                                    if (filteredExt.isEmpty()) {
+                                                        externalError = "В Open Food Facts новых вариантов по «${searchQuery.trim()}» не найдено"
                                                     }
                                                 }
                                                 .onFailure { err ->
@@ -587,6 +607,20 @@ private fun PickerEmptyMessage(message: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 16.dp, horizontal = 4.dp)
     )
+}
+
+/** Фильтрует внешние товары, исключая уже добавленные в локальный каталог по штрихкоду или названию. */
+fun filterUnimportedExternalProducts(
+    external: List<OpenFoodFactsProduct>,
+    localProducts: List<ProductWithCategory>
+): List<OpenFoodFactsProduct> {
+    val localBarcodes = localProducts.mapNotNull { it.product.barcode?.trim()?.takeIf(String::isNotBlank) }.toSet()
+    val localNames = localProducts.map { it.product.name.trim().lowercase() }.toSet()
+    return external.filter { ext ->
+        val code = ext.barcode.trim()
+        val name = ext.name.trim().lowercase()
+        (code.isEmpty() || code !in localBarcodes) && name !in localNames
+    }
 }
 
 /** Кнопка запуска живого поиска продуктов в базе Open Food Facts по текущему текстовому запросу. */

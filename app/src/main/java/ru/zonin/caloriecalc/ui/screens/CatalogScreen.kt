@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductWithCategory
@@ -129,6 +131,24 @@ fun CatalogScreen(
     var externalSearching by remember { mutableStateOf(false) }
     var externalError by remember { mutableStateOf<String?>(null) }
     var externalImportingKey by remember { mutableStateOf<String?>(null) }
+
+    val allLocalPool = catalogState.allProducts.ifEmpty { catalogState.products }
+    LaunchedEffect(catalogState.productQuery, activeSegment, onSearchExternalFood) {
+        val q = catalogState.productQuery.trim()
+        if (onSearchExternalFood != null && activeSegment == 0 && q.length >= 3 && !q.all(Char::isDigit)) {
+            delay(500)
+            externalSearching = true
+            externalError = null
+            onSearchExternalFood(q)
+                .onSuccess { list ->
+                    externalResults = filterUnimportedExternalProducts(list, allLocalPool)
+                }
+                .onFailure { err ->
+                    externalError = err.localizedMessage ?: "Ошибка поиска Open Food Facts"
+                }
+            externalSearching = false
+        }
+    }
 
     Scaffold(
         floatingActionButton = {
@@ -285,9 +305,10 @@ fun CatalogScreen(
                                         externalError = null
                                         onSearchExternalFood(catalogState.productQuery.trim())
                                             .onSuccess { list ->
-                                                externalResults = list
-                                                if (list.isEmpty()) {
-                                                    externalError = "В Open Food Facts по «${catalogState.productQuery.trim()}» ничего не найдено"
+                                                val filteredExt = filterUnimportedExternalProducts(list, allLocalPool)
+                                                externalResults = filteredExt
+                                                if (filteredExt.isEmpty()) {
+                                                    externalError = "В Open Food Facts новых вариантов по «${catalogState.productQuery.trim()}» не найдено"
                                                 }
                                             }
                                             .onFailure { err ->
