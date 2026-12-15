@@ -84,6 +84,7 @@ import ru.zonin.caloriecalc.data.preferences.DiarySettings
 import ru.zonin.caloriecalc.data.preferences.FastingState
 import ru.zonin.caloriecalc.data.preferences.StepCounterState
 import ru.zonin.caloriecalc.data.remote.OpenFoodFactsProduct
+import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.MealType
@@ -121,8 +122,10 @@ fun DiaryScreen(
     diarySettings: DiarySettings = DiarySettings(),
     fastingState: FastingState = FastingState(),
     stepCounter: StepCounterState = StepCounterState(),
+    currentMealDistribution: Map<MealType, Int> = NutritionCalculator.defaultMealDistribution(),
     onSetThemeMode: (AppThemeMode) -> Unit = {},
     onUpdateDiarySettings: (DiarySettings) -> Unit = {},
+    onUpdateMealDistribution: (Map<MealType, Int>) -> Unit = {},
     onUpdateFastingState: (FastingState) -> Unit = {},
     onAddManualSteps: (Int) -> Unit = {},
     onSetDailyStepGoal: (Int) -> Unit = {},
@@ -558,6 +561,7 @@ fun DiaryScreen(
     if (showDailyNoteDialog) {
         DailyNoteDialog(
             initialNote = diaryState.dailyNote,
+            dateLabel = dateLabel,
             onSave = { sleep, energy, mood, text ->
                 onSaveDailyNote(sleep, energy, mood, text)
                 showDailyNoteDialog = false
@@ -652,7 +656,10 @@ fun DiaryScreen(
             diarySettings = diarySettings,
             themeMode = themeMode,
             currentGoal = user.goal,
+            dailyCaloriesTarget = user.dailyCaloriesTarget,
+            currentMealDistribution = currentMealDistribution,
             onUpdateDiarySettings = onUpdateDiarySettings,
+            onUpdateMealDistribution = onUpdateMealDistribution,
             onSetThemeMode = onSetThemeMode,
             onUpdateGoal = onUpdateGoal,
             onNavigateToProfile = onNavigateToProfile,

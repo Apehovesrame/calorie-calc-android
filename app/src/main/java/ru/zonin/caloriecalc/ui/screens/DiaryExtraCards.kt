@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.MoreVert
@@ -60,6 +63,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +84,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -85,7 +92,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -210,7 +219,7 @@ fun ActivityTrackerDiaryCard(
 }
 
 /**
- * Карточка заметки о самочувствии, сне, энергии и настроении за выбранный день.
+ * Кнопка открытия заметки и самочувствия за выбранный день (без поля сна).
  */
 @Composable
 fun DailyNoteDiaryCard(
@@ -219,73 +228,64 @@ fun DailyNoteDiaryCard(
 ) {
     val colors = LocalNutritionColors.current
     val moodEnum = note?.mood?.let { code -> MoodLevel.entries.firstOrNull { it.name == code } }
-    val hasData = note != null && (note.noteText.isNotBlank() || moodEnum != null || note.sleepHours != null || note.energyLevel != null)
+    val comment = note?.noteText?.trim().orEmpty()
+    val hasData = moodEnum != null || comment.isNotBlank()
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, colors.cardBorder, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Заметки",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Card(
+            onClick = onEditClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, colors.cardBorder, RoundedCornerShape(18.dp))
+                .testTag("diary_edit_note_btn"),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Mood,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Заметки и самочувствие", style = MaterialTheme.typography.titleMedium)
-                }
-                OutlinedButton(
-                    onClick = onEditClick,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.testTag("diary_edit_note_btn")
-                ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (hasData) "Изм." else "Записать")
-                }
-            }
-
-            if (!hasData) {
-                Text(
-                    text = "Отметьте настроение, часы сна, уровень энергии и заметку к рациону за день.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(
+                    imageVector = Icons.Rounded.EditNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(26.dp)
                 )
-            } else {
-                val stats = buildList {
-                    moodEnum?.let { add("${it.emoji} ${it.displayName}") }
-                    note?.sleepHours?.let { add("Сон: $it ч") }
-                    note?.energyLevel?.let { add("Энергия: $it/5") }
-                }
-                if (stats.isNotEmpty()) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = stats.joinToString(" • "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary
+                        text = if (moodEnum != null) "${moodEnum.emoji} ${moodEnum.displayName}" else "Добавить заметку",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
+                    if (comment.isNotBlank()) {
+                        Text(
+                            text = comment,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else if (hasData) {
+                        Text(
+                            text = "Нажмите, чтобы добавить комментарий",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                if (!note?.noteText.isNullOrBlank()) {
-                    Text(
-                        text = note!!.noteText,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Открыть заметку",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -384,85 +384,161 @@ fun AddActivityDialog(
 }
 
 /**
- * Диалог редактирования заметки и самочувствия за выбранный день.
+ * Нижняя модальная панель добавления/редактирования заметки с интерактивным ползунком самочувствия (без поля сна).
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DailyNoteDialog(
     initialNote: DailyNoteEntity?,
+    dateLabel: String = "",
     onSave: (Double?, Int?, String?, String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedMood by rememberSaveable { mutableStateOf(initialNote?.mood ?: "") }
-    var sleepText by rememberSaveable { mutableStateOf(initialNote?.sleepHours?.toString() ?: "") }
-    var energyLevel by rememberSaveable { mutableStateOf(initialNote?.energyLevel) }
+    val orderedMoods = MoodLevel.entries
+    val initialIndex = remember(initialNote?.mood) {
+        orderedMoods.indexOfFirst { it.name == initialNote?.mood }.let { idx ->
+            if (idx >= 0) idx else 3 // GOOD ("Неплохое") по умолчанию
+        }
+    }
+    var sliderPos by rememberSaveable { mutableFloatStateOf(initialIndex.toFloat()) }
     var noteText by rememberSaveable { mutableStateOf(initialNote?.noteText ?: "") }
 
-    AlertDialog(
+    val activeIndex = sliderPos.roundToInt().coerceIn(0, orderedMoods.lastIndex)
+    val currentMood = orderedMoods[activeIndex]
+    val targetCircleColor = when (currentMood) {
+        MoodLevel.STRESSED -> Color(0xFF7F1D1D)
+        MoodLevel.TIRED -> Color(0xFF78350F)
+        MoodLevel.NEUTRAL -> Color(0xFF334155)
+        MoodLevel.GOOD -> Color(0xFF2E4E1E)
+        MoodLevel.GREAT -> Color(0xFF0F766E)
+    }
+    val circleColor by animateColorAsState(targetValue = targetCircleColor, label = "moodColor")
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Самочувствие и заметка", style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = null
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 18.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Настроение", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    MoodLevel.entries.forEach { m ->
-                        val active = selectedMood == m.name
-                        FilterChip(
-                            selected = active,
-                            onClick = { selectedMood = if (active) "" else m.name },
-                            label = { Text("${m.emoji} ${m.displayName}") }
-                        )
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.EditNote,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text("Добавить заметку", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
-                Text("Уровень энергии (1–5)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (1..5).forEach { lvl ->
-                        FilterChip(
-                            selected = energyLevel == lvl,
-                            onClick = { energyLevel = if (energyLevel == lvl) null else lvl },
-                            label = { Text("$lvl") }
-                        )
-                    }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
                 }
-                OutlinedTextField(
-                    value = sleepText,
-                    onValueChange = { sleepText = it },
-                    label = { Text("Сон (часы, напр. 7.5)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { if (it.length <= 1000) noteText = it },
-                    label = { Text("Комментарий к дню") },
-                    minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("daily_note_text_input")
+            }
+
+            if (dateLabel.isNotBlank()) {
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        },
-        confirmButton = {
+
+            Text(
+                text = "Запишите своё самочувствие",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(74.dp)
+                        .clip(CircleShape)
+                        .background(circleColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = currentMood.emoji, fontSize = 36.sp)
+                }
+                Text(
+                    text = currentMood.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Slider(
+                    value = sliderPos,
+                    onValueChange = { sliderPos = it },
+                    valueRange = 0f..orderedMoods.lastIndex.toFloat(),
+                    steps = (orderedMoods.size - 2).coerceAtLeast(0),
+                    colors = SliderDefaults.colors(
+                        thumbColor = circleColor,
+                        activeTrackColor = circleColor
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("daily_note_mood_slider")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "очень плохое",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "очень хорошее",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = noteText,
+                onValueChange = { if (it.length <= 1000) noteText = it },
+                label = { Text("Комментарий") },
+                placeholder = { Text("Самочувствие, аппетит, впечатления от дня...") },
+                minLines = 3,
+                maxLines = 5,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("daily_note_text_input")
+            )
+
             Button(
                 onClick = {
-                    val sleep = sleepText.trim().replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 24.0)
-                    onSave(sleep, energyLevel, selectedMood.ifBlank { null }, noteText)
+                    onSave(null, activeIndex + 1, currentMood.name, noteText)
                 },
-                modifier = Modifier.testTag("daily_note_save_btn")
-            ) { Text("Сохранить") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("daily_note_save_btn"),
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(vertical = 14.dp)
+            ) {
+                Text("Сохранить", style = MaterialTheme.typography.titleMedium)
+            }
         }
-    )
+    }
 }
 
 /**

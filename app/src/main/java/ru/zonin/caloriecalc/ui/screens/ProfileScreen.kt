@@ -43,11 +43,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -57,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -127,6 +130,7 @@ fun ProfileScreen(
     onUpdateMacroTargets: (calories: Int, protein: Int, fat: Int, carbs: Int, water: Int) -> Unit,
     onRecalculateAutoTargets: () -> Unit,
     onUpdateMealDistribution: (Map<MealType, Int>) -> Unit,
+    onUpdateVisibleMeals: (Set<MealType>) -> Unit = {},
     onSetThemeMode: (AppThemeMode) -> Unit,
     onUpdateNotifications: (NotificationPreferences) -> Unit,
     onSendTestNotification: () -> Unit,
@@ -522,8 +526,10 @@ fun ProfileScreen(
     if (showMealDistDialog) {
         MealDistributionDialog(
             dailyCalories = user.dailyCaloriesTarget,
+            enabledMeals = settings.diarySettings.visibleMeals,
             currentDistribution = currentMealDistribution,
-            onSave = { dist ->
+            onSave = { nextMeals, dist ->
+                onUpdateVisibleMeals(nextMeals)
                 onUpdateMealDistribution(dist)
                 showMealDistDialog = false
             },
@@ -919,73 +925,46 @@ private fun EditMacroTargetsDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MealDistributionDialog(
     dailyCalories: Int,
+    enabledMeals: Set<MealType>,
     currentDistribution: Map<MealType, Int>,
-    onSave: (Map<MealType, Int>) -> Unit,
+    onSave: (Set<MealType>, Map<MealType, Int>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var bPct by rememberSaveable { mutableIntStateOf(currentDistribution[MealType.BREAKFAST] ?: 30) }
-    var lPct by rememberSaveable { mutableIntStateOf(currentDistribution[MealType.LUNCH] ?: 40) }
-    var dPct by rememberSaveable { mutableIntStateOf(currentDistribution[MealType.DINNER] ?: 20) }
-    var sPct by rememberSaveable { mutableIntStateOf(currentDistribution[MealType.SNACK] ?: 10) }
-    var errorText by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val totalPct = bPct + lPct + dPct + sPct
-
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Распределение по приёмам пищи") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Всего: $totalPct% (должно быть 100%)", fontWeight = FontWeight.SemiBold)
-                MealPctField("Завтрак %", bPct, dailyCalories) { bPct = it; errorText = null }
-                MealPctField("Обед %", lPct, dailyCalories) { lPct = it; errorText = null }
-                MealPctField("Ужин %", dPct, dailyCalories) { dPct = it; errorText = null }
-                MealPctField("Перекус %", sPct, dailyCalories) { sPct = it; errorText = null }
-                if (errorText != null) {
-                    Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = null
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 18.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Приёмы пищи", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val map = mapOf(
-                    MealType.BREAKFAST to bPct,
-                    MealType.LUNCH to lPct,
-                    MealType.DINNER to dPct,
-                    MealType.SNACK to sPct
-                )
-                val check = InputValidators.validateMealDistribution(map)
-                if (!check.isValid) {
-                    errorText = check.errorMessage
-                } else {
-                    onSave(map)
-                }
-            }) { Text("Сохранить") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
-    )
-}
-
-@Composable
-private fun MealPctField(
-    label: String,
-    pct: Int,
-    dailyCalories: Int,
-    onChange: (Int) -> Unit
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(
-            value = pct.toString(),
-            onValueChange = { onChange((it.toIntOrNull() ?: 0).coerceIn(0, 100)) },
-            label = { Text(label) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.weight(1f)
-        )
-        Text("${(dailyCalories * (pct / 100.0)).roundToInt()} ккал", style = MaterialTheme.typography.bodyMedium)
+            MealDistributionEditorContent(
+                dailyCaloriesTarget = dailyCalories,
+                initialEnabledMeals = enabledMeals,
+                initialDistribution = currentDistribution,
+                showSaveButton = true,
+                onSave = onSave
+            )
+        }
     }
 }
 

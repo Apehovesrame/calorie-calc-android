@@ -165,8 +165,9 @@ class CalorieCalcUiTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("daily_note_text_input").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("daily_note_text_input").performTextInput("Good mood")
-        composeRule.onNodeWithTag("daily_note_save_btn").performClick()
+        composeRule.onNodeWithTag("daily_note_mood_slider").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("daily_note_text_input").performScrollTo().performTextInput("Good mood")
+        composeRule.onNodeWithTag("daily_note_save_btn").performScrollTo().performClick()
 
         // Проверяем таймер интервального голодания и карточку шагомера
         composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
@@ -292,9 +293,11 @@ class CalorieCalcUiTest {
         composeRule.onNodeWithTag("diary_settings_trackers_row").assertIsDisplayed()
         composeRule.onNodeWithTag("diary_settings_meals_row").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("diary_settings_back_btn").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("meals_default_btn").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("diary_settings_back_btn").performClick()
+        composeRule.onNodeWithTag("meal_switch_SNACK").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meals_default_btn").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meals_save_btn").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("diary_settings_goal_row").fetchSemanticsNodes().isNotEmpty()
         }

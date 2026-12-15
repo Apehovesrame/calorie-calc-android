@@ -176,4 +176,42 @@ class NutritionCalculatorTest {
         assertTrue((forecast.daysToGoal ?: 0) > 0)
         assertTrue(forecast.forecastDateIso != null)
     }
+
+    @Test
+    fun `rebalanceOnMealToggle and manual edit always maintain sum of 100`() {
+        val defaults = NutritionCalculator.defaultMealDistribution()
+        assertEquals(100, defaults.values.sum())
+
+        val (afterDisable, distAfterDisable) = NutritionCalculator.rebalanceOnMealToggle(
+            enabledMeals = MealType.entries.toSet(),
+            toggledMeal = MealType.SNACK,
+            enabled = false,
+            currentDistribution = defaults
+        )
+        assertEquals(setOf(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER), afterDisable)
+        assertEquals(0, distAfterDisable[MealType.SNACK])
+        assertEquals(100, distAfterDisable.values.sum())
+
+        val (afterReenable, distAfterReenable) = NutritionCalculator.rebalanceOnMealToggle(
+            enabledMeals = afterDisable,
+            toggledMeal = MealType.SNACK,
+            enabled = true,
+            currentDistribution = distAfterDisable
+        )
+        assertEquals(MealType.entries.toSet(), afterReenable)
+        assertEquals(100, distAfterReenable.values.sum())
+        assertEquals(30, distAfterReenable[MealType.BREAKFAST])
+        assertEquals(40, distAfterReenable[MealType.LUNCH])
+        assertEquals(20, distAfterReenable[MealType.DINNER])
+        assertEquals(10, distAfterReenable[MealType.SNACK])
+
+        val (_, distManual) = NutritionCalculator.rebalanceOnMealPercentEdit(
+            editedMeal = MealType.BREAKFAST,
+            newPercent = 50,
+            enabledMeals = MealType.entries.toSet(),
+            currentDistribution = defaults
+        )
+        assertEquals(50, distManual[MealType.BREAKFAST])
+        assertEquals(100, distManual.values.sum())
+    }
 }

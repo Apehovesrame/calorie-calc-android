@@ -128,11 +128,11 @@ enum class MoodLevel(
     val displayName: String,
     val emoji: String
 ) {
-    GREAT("Отлично", "🤩"),
-    GOOD("Хорошее", "🙂"),
-    NEUTRAL("Обычное", "😐"),
-    TIRED("Устал", "😴"),
-    STRESSED("Стресс", "😣")
+    STRESSED("Очень плохое", "😣"),
+    TIRED("Плохое", "😕"),
+    NEUTRAL("Нормальное", "😐"),
+    GOOD("Неплохое", "😌"),
+    GREAT("Отличное", "😄")
 }
 
 /**

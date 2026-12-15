@@ -351,6 +351,103 @@ object NutritionCalculator {
         }
     }
 
+    /** Возвращает стандартное распределение калорий по приёмам пищи (30 / 40 / 20 / 10). */
+    fun defaultMealDistribution(): Map<MealType, Int> =
+        MealType.entries.associateWith { it.defaultPercent }
+
+    /**
+     * Пропорционально перераспределяет проценты между включёнными приёмами пищи при переключении тумблера.
+     */
+    fun rebalanceOnMealToggle(
+        enabledMeals: Set<MealType>,
+        toggledMeal: MealType,
+        enabled: Boolean,
+        currentDistribution: Map<MealType, Int>
+    ): Pair<Set<MealType>, Map<MealType, Int>> {
+        if (!enabled && toggledMeal in enabledMeals && enabledMeals.size <= 1) {
+            return enabledMeals to currentDistribution
+        }
+        val nextEnabled = if (enabled) enabledMeals + toggledMeal else enabledMeals - toggledMeal
+        if (nextEnabled.size == 1) {
+            val sole = nextEnabled.first()
+            return nextEnabled to MealType.entries.associateWith { if (it == sole) 100 else 0 }
+        }
+        if (!enabled) {
+            val weights = nextEnabled.associateWith { meal ->
+                (currentDistribution[meal] ?: 0).takeIf { it > 0 }?.toDouble() ?: meal.defaultPercent.toDouble()
+            }
+            val scaled = allocateRoundedPercentages(weights, 100)
+            val result = MealType.entries.associateWith { if (it in nextEnabled) (scaled[it] ?: 0) else 0 }
+            return nextEnabled to result
+        }
+        val totalDef = nextEnabled.sumOf { it.defaultPercent }.coerceAtLeast(1)
+        val desiredNew = ((toggledMeal.defaultPercent.toDouble() / totalDef) * 100.0)
+            .roundToInt()
+            .coerceIn(5, 95)
+        val oldActive = enabledMeals - toggledMeal
+        val oldWeights = oldActive.associateWith { meal ->
+            (currentDistribution[meal] ?: 0).takeIf { it > 0 }?.toDouble() ?: meal.defaultPercent.toDouble()
+        }
+        val scaledOld = allocateRoundedPercentages(oldWeights, 100 - desiredNew)
+        val result = MealType.entries.associateWith { meal ->
+            when {
+                meal == toggledMeal -> desiredNew
+                meal in oldActive -> scaledOld[meal] ?: 0
+                else -> 0
+            }
+        }
+        return nextEnabled to result
+    }
+
+    /**
+     * Пересчитывает проценты остальных активных приёмов пищи при ручном изменении доли одного приёма.
+     */
+    fun rebalanceOnMealPercentEdit(
+        editedMeal: MealType,
+        newPercent: Int,
+        enabledMeals: Set<MealType>,
+        currentDistribution: Map<MealType, Int>
+    ): Pair<Set<MealType>, Map<MealType, Int>> {
+        if (newPercent <= 0) {
+            return rebalanceOnMealToggle(enabledMeals + editedMeal, editedMeal, false, currentDistribution)
+        }
+        val nextEnabled = enabledMeals + editedMeal
+        val peers = nextEnabled - editedMeal
+        if (peers.isEmpty()) {
+            return nextEnabled to MealType.entries.associateWith { if (it == editedMeal) 100 else 0 }
+        }
+        val clamped = newPercent.coerceIn(1, (100 - peers.size).coerceAtLeast(1))
+        val peerWeights = peers.associateWith { meal ->
+            (currentDistribution[meal] ?: 0).takeIf { it > 0 }?.toDouble() ?: meal.defaultPercent.toDouble()
+        }
+        val scaledPeers = allocateRoundedPercentages(peerWeights, 100 - clamped)
+        val result = MealType.entries.associateWith { meal ->
+            when {
+                meal == editedMeal -> clamped
+                meal in peers -> scaledPeers[meal] ?: 0
+                else -> 0
+            }
+        }
+        return nextEnabled to result
+    }
+
+    private fun allocateRoundedPercentages(weights: Map<MealType, Double>, targetSum: Int): Map<MealType, Int> {
+        if (weights.isEmpty() || targetSum <= 0) return weights.keys.associateWith { 0 }
+        val totalWeight = weights.values.sum().takeIf { it > 0.0 } ?: weights.size.toDouble()
+        val exact = weights.mapValues { (_, w) -> (w / totalWeight) * targetSum }
+        val floored = exact.mapValues { (_, v) -> kotlin.math.floor(v).toInt() }.toMutableMap()
+        var remainder = targetSum - floored.values.sum()
+        val order = exact.entries.sortedByDescending { it.value - kotlin.math.floor(it.value) }.map { it.key }
+        var idx = 0
+        while (remainder > 0 && order.isNotEmpty()) {
+            val key = order[idx % order.size]
+            floored[key] = (floored[key] ?: 0) + 1
+            remainder--
+            idx++
+        }
+        return floored
+    }
+
     /**
      * Вычисляет сожжённые калории для тренировки по формуле MET × масса × длительность(ч).
      */

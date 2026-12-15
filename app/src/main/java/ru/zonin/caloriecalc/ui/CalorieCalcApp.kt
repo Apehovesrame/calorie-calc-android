@@ -249,8 +249,12 @@ fun CalorieCalcApp(
                                     diarySettings = session.settings.diarySettings,
                                     fastingState = session.settings.fastingState,
                                     stepCounter = session.settings.stepCounter,
+                                    currentMealDistribution = repository.parseMealDistribution(currentUser.mealDistributionSpec),
                                     onSetThemeMode = { appViewModel.setThemeMode(it) },
                                     onUpdateDiarySettings = { appViewModel.updateDiarySettings(it) },
+                                    onUpdateMealDistribution = { dist ->
+                                        appViewModel.updateMealDistribution(currentUser.id, dist)
+                                    },
                                     onUpdateFastingState = { appViewModel.updateFastingState(it) },
                                     onAddManualSteps = { appViewModel.addManualSteps(it) },
                                     onSetDailyStepGoal = { appViewModel.setDailyStepGoal(it) },
@@ -389,6 +393,11 @@ fun CalorieCalcApp(
                                     onRecalculateAutoTargets = { appViewModel.recalculateTargetsFromProfile(currentUser) },
                                     onUpdateMealDistribution = { dist ->
                                         appViewModel.updateMealDistribution(currentUser.id, dist)
+                                    },
+                                    onUpdateVisibleMeals = { meals ->
+                                        appViewModel.updateDiarySettings(
+                                            session.settings.diarySettings.copy(visibleMeals = meals)
+                                        )
                                     },
                                     onSetThemeMode = { appViewModel.setThemeMode(it) },
                                     onUpdateNotifications = { appViewModel.updateNotifications(it) },

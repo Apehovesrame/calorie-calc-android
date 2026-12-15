@@ -4,35 +4,47 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,11 +57,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
+import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.MealType
+import kotlin.math.roundToInt
 
 private enum class DiarySettingsPage(val title: String) {
     MAIN("Настройки дневника"),
@@ -69,7 +84,10 @@ fun DiarySettingsSheet(
     diarySettings: DiarySettings,
     themeMode: AppThemeMode,
     currentGoal: FitnessGoal,
+    dailyCaloriesTarget: Int = 2200,
+    currentMealDistribution: Map<MealType, Int> = NutritionCalculator.defaultMealDistribution(),
     onUpdateDiarySettings: (DiarySettings) -> Unit,
+    onUpdateMealDistribution: (Map<MealType, Int>) -> Unit = {},
     onSetThemeMode: (AppThemeMode) -> Unit,
     onUpdateGoal: (FitnessGoal) -> Unit,
     onNavigateToProfile: () -> Unit,
@@ -218,7 +236,7 @@ fun DiarySettingsSheet(
                     )
                     SettingsTogglePillRow(
                         title = "Заметки и самочувствие",
-                        subtitle = "Настроение, часы сна, энергия и комментарий к дню",
+                        subtitle = "Настроение, самочувствие и комментарий к дню",
                         checked = diarySettings.showDailyNote,
                         onCheckedChange = {
                             onUpdateDiarySettings(diarySettings.copy(showDailyNote = it))
@@ -251,26 +269,17 @@ fun DiarySettingsSheet(
                 }
 
                 DiarySettingsPage.MEALS -> {
-                    Text(
-                        text = "Выберите приёмы пищи, которые отображаются в дневнике.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    MealDistributionEditorContent(
+                        dailyCaloriesTarget = dailyCaloriesTarget,
+                        initialEnabledMeals = diarySettings.visibleMeals,
+                        initialDistribution = currentMealDistribution,
+                        showSaveButton = true,
+                        onSave = { nextMeals, nextDistribution ->
+                            onUpdateDiarySettings(diarySettings.copy(visibleMeals = nextMeals))
+                            onUpdateMealDistribution(nextDistribution)
+                            page = DiarySettingsPage.MAIN
+                        }
                     )
-                    MealType.entries.forEach { meal ->
-                        val enabled = meal in diarySettings.visibleMeals
-                        val canTurnOff = !enabled || diarySettings.visibleMeals.size > 1
-                        SettingsTogglePillRow(
-                            title = meal.displayName,
-                            subtitle = "Доля нормы по умолчанию: ${meal.defaultPercent}%",
-                            checked = enabled,
-                            enabled = canTurnOff,
-                            onCheckedChange = { checked ->
-                                val next = diarySettings.visibleMeals.toMutableSet()
-                                if (checked) next.add(meal) else if (next.size > 1) next.remove(meal)
-                                onUpdateDiarySettings(diarySettings.copy(visibleMeals = next))
-                            }
-                        )
-                    }
                 }
 
                 DiarySettingsPage.GOAL -> {
@@ -464,6 +473,252 @@ private fun SettingsTogglePillRow(
                 enabled = enabled
             )
         }
+    }
+}
+
+/**
+ * Интерактивный редактор видимости и долей калорий по приёмам пищи
+ * с автоматическим перераспределением процентов до 100% и сбросом «По умолчанию».
+ */
+@Composable
+internal fun MealDistributionEditorContent(
+    dailyCaloriesTarget: Int,
+    initialEnabledMeals: Set<MealType>,
+    initialDistribution: Map<MealType, Int>,
+    showSaveButton: Boolean = true,
+    onStateChanged: (Set<MealType>, Map<MealType, Int>) -> Unit = { _, _ -> },
+    onSave: (Set<MealType>, Map<MealType, Int>) -> Unit = { _, _ -> }
+) {
+    var enabledMeals by remember(initialEnabledMeals) {
+        mutableStateOf(initialEnabledMeals.ifEmpty { MealType.entries.toSet() })
+    }
+    var distribution by remember(initialDistribution) {
+        mutableStateOf(
+            MealType.entries.associateWith { meal ->
+                initialDistribution[meal] ?: meal.defaultPercent
+            }
+        )
+    }
+    var customEditMeal by remember { mutableStateOf<MealType?>(null) }
+    var customPctText by remember { mutableStateOf("") }
+
+    val totalPct = MealType.entries.sumOf { if (it in enabledMeals) (distribution[it] ?: 0) else 0 }
+
+    fun applyState(nextMeals: Set<MealType>, nextDist: Map<MealType, Int>) {
+        enabledMeals = nextMeals
+        distribution = nextDist
+        onStateChanged(nextMeals, nextDist)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "$totalPct% • $dailyCaloriesTarget ккал",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Распределить калории по приёмам пищи",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilledTonalButton(
+                onClick = {
+                    applyState(MealType.entries.toSet(), NutritionCalculator.defaultMealDistribution())
+                },
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.testTag("meals_default_btn")
+            ) {
+                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("По умолчанию")
+            }
+            Text(
+                text = "Автобаланс 100%",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                MealType.entries.forEachIndexed { index, meal ->
+                    val isEnabled = meal in enabledMeals
+                    val pct = if (isEnabled) (distribution[meal] ?: 0) else 0
+                    val kcal = (dailyCaloriesTarget * (pct / 100.0)).roundToInt()
+                    val canTurnOff = !isEnabled || enabledMeals.size > 1
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Switch(
+                            checked = isEnabled,
+                            enabled = canTurnOff,
+                            onCheckedChange = { checked ->
+                                val (nextMeals, nextDist) = NutritionCalculator.rebalanceOnMealToggle(
+                                    enabledMeals = enabledMeals,
+                                    toggledMeal = meal,
+                                    enabled = checked,
+                                    currentDistribution = distribution
+                                )
+                                applyState(nextMeals, nextDist)
+                            },
+                            modifier = Modifier.testTag("meal_switch_${meal.name}")
+                        )
+                        Text(
+                            text = meal.displayName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (isEnabled) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        if (isEnabled && enabledMeals.size > 1) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                IconButton(
+                                    onClick = {
+                                        val (nextMeals, nextDist) = NutritionCalculator.rebalanceOnMealPercentEdit(
+                                            editedMeal = meal,
+                                            newPercent = (pct - 5).coerceAtLeast(1),
+                                            enabledMeals = enabledMeals,
+                                            currentDistribution = distribution
+                                        )
+                                        applyState(nextMeals, nextDist)
+                                    },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Remove, contentDescription = "Уменьшить %", modifier = Modifier.size(16.dp))
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            customEditMeal = meal
+                                            customPctText = pct.toString()
+                                        }
+                                ) {
+                                    Text(
+                                        text = "$pct%",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val (nextMeals, nextDist) = NutritionCalculator.rebalanceOnMealPercentEdit(
+                                            editedMeal = meal,
+                                            newPercent = (pct + 5).coerceAtMost(99),
+                                            enabledMeals = enabledMeals,
+                                            currentDistribution = distribution
+                                        )
+                                        applyState(nextMeals, nextDist)
+                                    },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = "Увеличить %", modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = "$pct%",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest
+                        ) {
+                            Text(
+                                text = "$kcal ккал",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    if (index < MealType.entries.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    }
+                }
+            }
+        }
+
+        if (showSaveButton) {
+            Button(
+                onClick = { onSave(enabledMeals, distribution) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("meals_save_btn"),
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(vertical = 14.dp)
+            ) {
+                Text("Сохранить", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+
+    customEditMeal?.let { meal ->
+        AlertDialog(
+            onDismissRequest = { customEditMeal = null },
+            title = { Text("${meal.displayName} (%)") },
+            text = {
+                OutlinedTextField(
+                    value = customPctText,
+                    onValueChange = { customPctText = it.filter(Char::isDigit).take(3) },
+                    label = { Text("Процент от суточной нормы") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val v = (customPctText.toIntOrNull() ?: 0).coerceIn(0, 100)
+                    val (nextMeals, nextDist) = NutritionCalculator.rebalanceOnMealPercentEdit(
+                        editedMeal = meal,
+                        newPercent = v,
+                        enabledMeals = enabledMeals,
+                        currentDistribution = distribution
+                    )
+                    applyState(nextMeals, nextDist)
+                    customEditMeal = null
+                }) { Text("Применить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { customEditMeal = null }) { Text("Отмена") }
+            }
+        )
     }
 }
 
