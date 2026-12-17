@@ -24,6 +24,7 @@ import ru.zonin.caloriecalc.domain.calculator.GoalForecastResult
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.calculator.NutritionSummary
 import ru.zonin.caloriecalc.domain.model.MealType
+import ru.zonin.caloriecalc.domain.model.WorkoutIntensity
 import ru.zonin.caloriecalc.domain.model.WorkoutType
 import java.time.LocalDate
 
@@ -412,11 +413,17 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         }
     }
 
-    fun addActivity(workoutType: WorkoutType, title: String?, durationMin: Int, caloriesOverride: Double? = null) {
+    fun addActivity(
+        workoutType: WorkoutType,
+        title: String?,
+        durationMin: Int,
+        caloriesOverride: Double? = null,
+        intensity: WorkoutIntensity = WorkoutIntensity.MODERATE
+    ) {
         val userId = currentUserState.value?.id ?: return
         val dateIso = selectedDateFlow.value.toString()
         viewModelScope.launch {
-            repository.addActivity(userId, dateIso, workoutType, title, durationMin, caloriesOverride)
+            repository.addActivity(userId, dateIso, workoutType, title, durationMin, caloriesOverride, intensity)
             feedbackFlow.value = "Тренировка добавлена: ${title?.trim()?.ifEmpty { null } ?: workoutType.displayName}"
         }
     }

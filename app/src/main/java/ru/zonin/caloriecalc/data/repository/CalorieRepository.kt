@@ -42,6 +42,7 @@ import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
+import ru.zonin.caloriecalc.domain.model.WorkoutIntensity
 import ru.zonin.caloriecalc.domain.model.WorkoutType
 import kotlin.math.roundToInt
 import java.io.File
@@ -1044,12 +1045,13 @@ class CalorieRepository(
         workoutType: WorkoutType,
         title: String?,
         durationMin: Int,
-        caloriesOverride: Double? = null
+        caloriesOverride: Double? = null,
+        intensity: WorkoutIntensity = WorkoutIntensity.MODERATE
     ) {
         val weightKg = userDao.findById(userId)?.weightKg ?: 70.0
         val cleanMin = durationMin.coerceIn(1, 600)
         val burned = (caloriesOverride?.takeIf { it > 0.0 })
-            ?: NutritionCalculator.calculateActivityCalories(workoutType, cleanMin, weightKg)
+            ?: NutritionCalculator.calculateActivityCalories(workoutType, cleanMin, weightKg, intensity)
         val entity = ActivityLogEntity(
             userId = userId,
             dateIso = dateIso,

@@ -286,8 +286,8 @@ fun CalorieCalcApp(
                                     onCopyMealOrEntryToTargets = { sourceMeal, targetMeal, dates, entry, deleteSrc ->
                                         diaryViewModel.copyMealOrEntryToTargets(sourceMeal, targetMeal, dates, entry, deleteSrc)
                                     },
-                                    onAddActivity = { type, title, min ->
-                                        diaryViewModel.addActivity(type, title, min)
+                                    onAddActivity = { type, title, min, intensity, manualKcal ->
+                                        diaryViewModel.addActivity(type, title, min, manualKcal, intensity)
                                     },
                                     onDeleteActivity = { diaryViewModel.deleteActivity(it) },
                                     onSaveDailyNote = { sleep, energy, mood, text ->

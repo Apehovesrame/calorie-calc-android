@@ -115,6 +115,7 @@ import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.model.DiaryItemType
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.MoodLevel
+import ru.zonin.caloriecalc.domain.model.WorkoutIntensity
 import ru.zonin.caloriecalc.domain.model.WorkoutType
 import ru.zonin.caloriecalc.ui.components.MacroPill
 import ru.zonin.caloriecalc.ui.theme.LocalNutritionColors
@@ -254,15 +255,39 @@ fun DailyNoteDiaryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.EditNote,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp)
-                )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val moodCircleColor = when (moodEnum) {
+                    MoodLevel.STRESSED -> Color(0xFF7F1D1D)
+                    MoodLevel.TIRED -> Color(0xFF78350F)
+                    MoodLevel.NEUTRAL -> Color(0xFF334155)
+                    MoodLevel.GOOD -> Color(0xFF2E4E1E)
+                    MoodLevel.GREAT -> Color(0xFF0F766E)
+                    null -> MaterialTheme.colorScheme.surfaceContainerHighest
+                }
+                if (moodEnum != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = moodCircleColor,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(text = moodEnum.emoji, fontSize = 20.sp)
+                        }
+                    }
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.EditNote,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = if (moodEnum != null) "${moodEnum.emoji} ${moodEnum.displayName}" else "Добавить заметку",
+                        text = if (hasData) {
+                            if (moodEnum != null) "Самочувствие: ${moodEnum.displayName}" else "Заметка за день"
+                        } else {
+                            "Добавить заметку"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -270,21 +295,34 @@ fun DailyNoteDiaryCard(
                         Text(
                             text = comment,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 4,
                             overflow = TextOverflow.Ellipsis
                         )
                     } else if (hasData) {
                         Text(
-                            text = "Нажмите, чтобы добавить комментарий",
+                            text = "Комментарий не добавлен",
                             style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = "Отметьте самочувствие и комментарий к дню",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (hasData) {
+                        Text(
+                            text = "Нажмите, чтобы редактировать",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = "Открыть заметку",
+                    imageVector = if (hasData) Icons.Rounded.Edit else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = if (hasData) "Редактировать заметку" else "Открыть заметку",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -293,24 +331,29 @@ fun DailyNoteDiaryCard(
 }
 
 /**
- * Диалог добавления тренировки / физической активности с автоматическим расчётом MET.
+ * Диалог добавления тренировки / физической активности с автоматическим расчётом MET,
+ * выбором интенсивности для «Другая» и опциональным ручным вводом калорий.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddActivityDialog(
     userWeightKg: Double,
-    onSave: (WorkoutType, String?, Int) -> Unit,
+    onSave: (WorkoutType, String?, Int, WorkoutIntensity, Double?) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedType by rememberSaveable { mutableStateOf(WorkoutType.WALKING) }
+    var selectedIntensity by rememberSaveable { mutableStateOf(WorkoutIntensity.MODERATE) }
     var titleText by rememberSaveable { mutableStateOf("") }
     var durationText by rememberSaveable { mutableStateOf("30") }
+    var caloriesText by rememberSaveable { mutableStateOf("") }
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
 
     val parsedMin = durationText.trim().toIntOrNull()?.coerceIn(1, 600) ?: 0
-    val previewKcal = if (parsedMin > 0) {
-        NutritionCalculator.calculateActivityCalories(selectedType, parsedMin, userWeightKg)
+    val effectiveMet = if (selectedType == WorkoutType.OTHER) selectedIntensity.met else selectedType.met
+    val autoKcal = if (parsedMin > 0) {
+        NutritionCalculator.calculateActivityCalories(selectedType, parsedMin, userWeightKg, selectedIntensity)
     } else 0.0
+    val manualKcal = caloriesText.trim().replace(',', '.').toDoubleOrNull()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -333,6 +376,25 @@ fun AddActivityDialog(
                         )
                     }
                 }
+                if (selectedType == WorkoutType.OTHER) {
+                    Text(
+                        text = "Интенсивность (для авторасчёта MET)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        WorkoutIntensity.entries.forEach { level ->
+                            FilterChip(
+                                selected = selectedIntensity == level,
+                                onClick = { selectedIntensity = level },
+                                label = { Text("${level.displayName} (${level.met})") }
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = titleText,
                     onValueChange = { titleText = it },
@@ -341,21 +403,41 @@ fun AddActivityDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = durationText,
-                    onValueChange = {
-                        durationText = it.filter { ch -> ch.isDigit() }.take(3)
-                        errorText = null
-                    },
-                    label = { Text("Длительность (минуты)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("activity_duration_input")
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = durationText,
+                        onValueChange = {
+                            durationText = it.filter { ch -> ch.isDigit() }.take(3)
+                            errorText = null
+                        },
+                        label = { Text("Минуты") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("activity_duration_input")
+                    )
+                    OutlinedTextField(
+                        value = caloriesText,
+                        onValueChange = {
+                            caloriesText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(6)
+                            errorText = null
+                        },
+                        label = { Text("Ккал (авто)") },
+                        placeholder = { Text("~${autoKcal.roundToInt()}") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("activity_calories_input")
+                    )
+                }
                 Text(
-                    text = "Расчёт расхода: ~${previewKcal.roundToInt()} ккал",
+                    text = if (manualKcal != null && manualKcal in 1.0..5000.0) {
+                        "Будет записано вручную: ${manualKcal.roundToInt()} ккал (авто MET $effectiveMet: ~${autoKcal.roundToInt()} ккал)"
+                    } else {
+                        "Авторасчёт (MET $effectiveMet): ~${autoKcal.roundToInt()} ккал"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
@@ -369,10 +451,14 @@ fun AddActivityDialog(
             Button(
                 onClick = {
                     val mins = durationText.trim().toIntOrNull()
+                    val calRaw = caloriesText.trim()
+                    val parsedManual = if (calRaw.isEmpty()) null else calRaw.replace(',', '.').toDoubleOrNull()
                     if (mins == null || mins !in 1..600) {
                         errorText = "Укажите длительность от 1 до 600 минут"
+                    } else if (calRaw.isNotEmpty() && (parsedManual == null || parsedManual !in 1.0..5000.0)) {
+                        errorText = "Укажите калории от 1 до 5000 ккал или оставьте поле пустым"
                     } else {
-                        onSave(selectedType, titleText.trim().ifEmpty { null }, mins)
+                        onSave(selectedType, titleText.trim().ifEmpty { null }, mins, selectedIntensity, parsedManual)
                     }
                 },
                 modifier = Modifier.testTag("activity_save_btn")
@@ -395,6 +481,7 @@ fun DailyNoteDialog(
     onSave: (Double?, Int?, String?, String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val isEditingExisting = initialNote != null && (!initialNote.mood.isNullOrBlank() || initialNote.noteText.isNotBlank())
     val orderedMoods = MoodLevel.entries
     val initialIndex = remember(initialNote?.mood) {
         orderedMoods.indexOfFirst { it.name == initialNote?.mood }.let { idx ->
@@ -440,7 +527,11 @@ fun DailyNoteDialog(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Text("Добавить заметку", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (isEditingExisting) "Редактировать заметку" else "Добавить заметку",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
@@ -536,7 +627,7 @@ fun DailyNoteDialog(
                 shape = RoundedCornerShape(999.dp),
                 contentPadding = PaddingValues(vertical = 14.dp)
             ) {
-                Text("Сохранить", style = MaterialTheme.typography.titleMedium)
+                Text(if (isEditingExisting) "Сохранить изменения" else "Сохранить", style = MaterialTheme.typography.titleMedium)
             }
         }
     }

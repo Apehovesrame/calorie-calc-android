@@ -275,7 +275,8 @@ data class CreateActivityRequestDto(
     val activityType: String,
     val title: String? = null,
     val durationMin: Int,
-    val caloriesOverride: Double? = null
+    val caloriesOverride: Double? = null,
+    val intensity: String? = null
 )
 
 /** DTO заметки за день (`GET/PUT /api/tracking/notes`). */

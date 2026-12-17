@@ -4,6 +4,7 @@ import ru.zonin.caloriecalc.domain.model.ActivityLevel
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
+import ru.zonin.caloriecalc.domain.model.WorkoutIntensity
 import ru.zonin.caloriecalc.domain.model.WorkoutType
 import java.time.LocalDate
 import java.time.Period
@@ -454,11 +455,13 @@ object NutritionCalculator {
     fun calculateActivityCalories(
         workoutType: WorkoutType,
         durationMin: Int,
-        weightKg: Double
+        weightKg: Double,
+        intensity: WorkoutIntensity = WorkoutIntensity.MODERATE
     ): Double {
         val safeWeight = weightKg.coerceIn(30.0, 300.0)
         val safeMin = durationMin.coerceIn(1, 600)
-        return round1(workoutType.met * safeWeight * (safeMin / 60.0))
+        val effectiveMet = if (workoutType == WorkoutType.OTHER) intensity.met else workoutType.met
+        return round1(effectiveMet * safeWeight * (safeMin / 60.0))
     }
 
     /**

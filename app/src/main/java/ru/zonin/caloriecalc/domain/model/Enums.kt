@@ -122,6 +122,18 @@ enum class WorkoutType(
 }
 
 /**
+ * Интенсивность нагрузки для пользовательской («Другой») тренировки.
+ */
+enum class WorkoutIntensity(
+    val displayName: String,
+    val met: Double
+) {
+    LIGHT("Лёгкая", 3.0),
+    MODERATE("Средняя", 5.0),
+    HIGH("Высокая", 8.0)
+}
+
+/**
  * Настроение и самочувствие в заметке к дню.
  */
 enum class MoodLevel(

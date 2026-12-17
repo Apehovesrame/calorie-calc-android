@@ -88,6 +88,7 @@ import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.MealType
+import ru.zonin.caloriecalc.domain.model.WorkoutIntensity
 import ru.zonin.caloriecalc.domain.model.WorkoutType
 import ru.zonin.caloriecalc.domain.validation.InputValidators
 import ru.zonin.caloriecalc.ui.components.CalorieArcGauge
@@ -143,7 +144,7 @@ fun DiaryScreen(
     onAddRecipeToMeal: (MealType, RecipeEntity, Double) -> Unit,
     onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double, Double, Boolean) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
     onCopyMealOrEntryToTargets: (MealType?, MealType, List<LocalDate>, DiaryEntryEntity?, Boolean) -> Unit = { _, _, _, _, _ -> },
-    onAddActivity: (WorkoutType, String?, Int) -> Unit = { _, _, _ -> },
+    onAddActivity: (WorkoutType, String?, Int, WorkoutIntensity, Double?) -> Unit = { _, _, _, _, _ -> },
     onDeleteActivity: (Long) -> Unit = {},
     onSaveDailyNote: (Double?, Int?, String?, String) -> Unit = { _, _, _, _ -> },
     onUpdateEntryWeight: (DiaryEntryEntity, Double) -> Unit,
@@ -552,8 +553,8 @@ fun DiaryScreen(
     if (showAddActivityDialog) {
         AddActivityDialog(
             userWeightKg = user.weightKg,
-            onSave = { type, title, min ->
-                onAddActivity(type, title, min)
+            onSave = { type, title, min, intensity, manualKcal ->
+                onAddActivity(type, title, min, intensity, manualKcal)
                 showAddActivityDialog = false
             },
             onDismiss = { showAddActivityDialog = false }
