@@ -105,6 +105,7 @@ fun CatalogScreen(
     onCloseRecipeDetails: () -> Unit,
     onToggleFavorite: (Long, Boolean) -> Unit,
     onToggleFavoriteProduct: (Long) -> Unit = {},
+    onDeleteProduct: ((Long) -> Unit)? = null,
     onDeleteRecipe: (Long) -> Unit,
     onOpenNewRecipeBuilder: () -> Unit,
     onOpenEditRecipeBuilder: (RecipeFullDetails) -> Unit,
@@ -278,12 +279,22 @@ fun CatalogScreen(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val isFavProd = p.id in catalogState.favoriteProductIds
+                                    val isMyProd = p.createdByUserId == user.id || user.role == UserRole.ADMIN
                                     IconButton(onClick = { onToggleFavoriteProduct(p.id) }) {
                                         Icon(
                                             imageVector = if (isFavProd) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                             contentDescription = "В избранное",
                                             tint = if (isFavProd) colors.carbs else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                    }
+                                    if (isMyProd && onDeleteProduct != null) {
+                                        IconButton(onClick = { onDeleteProduct(p.id) }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Удалить продукт",
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                     }
                                     IconButton(
                                         onClick = { quickAddProduct = p },

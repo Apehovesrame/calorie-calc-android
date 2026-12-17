@@ -263,6 +263,7 @@ fun CalorieCalcApp(
                                     onImportExternalFood = { ext -> repository.importExternalProduct(ext) },
                                     onToggleFavoriteProduct = { prodId -> catalogViewModel.toggleFavoriteProduct(prodId) },
                                     onToggleFavoriteRecipe = { id, fav -> catalogViewModel.toggleFavorite(id, fav) },
+                                    onSaveEntryToFavorites = { entry -> diaryViewModel.saveEntryToFavorites(entry) },
                                     onUpdateGoal = { goal ->
                                         appViewModel.updateProfileParameters(
                                             userId = currentUser.id,
@@ -279,8 +280,8 @@ fun CalorieCalcApp(
                                     onAddRecipeToMeal = { meal, rec, grams ->
                                         diaryViewModel.addRecipeToMeal(meal, rec, grams)
                                     },
-                                    onAddQuickCalories = { meal, name, cal, p, f, c, fib ->
-                                        diaryViewModel.addQuickCaloriesToMeal(meal, name, cal, p, f, c, fib)
+                                    onAddQuickCalories = { meal, name, cal, p, f, c, fib, weight, saveAsFav ->
+                                        diaryViewModel.addQuickCaloriesToMeal(meal, name, cal, p, f, c, fib, weight, saveAsFav)
                                     },
                                     onCopyMealOrEntryToTargets = { sourceMeal, targetMeal, dates, entry, deleteSrc ->
                                         diaryViewModel.copyMealOrEntryToTargets(sourceMeal, targetMeal, dates, entry, deleteSrc)
@@ -343,6 +344,7 @@ fun CalorieCalcApp(
                                     onCloseRecipeDetails = { catalogViewModel.closeRecipeDetails() },
                                     onToggleFavorite = { id, fav -> catalogViewModel.toggleFavorite(id, fav) },
                                     onToggleFavoriteProduct = { prodId -> catalogViewModel.toggleFavoriteProduct(prodId) },
+                                    onDeleteProduct = { prodId -> catalogViewModel.deleteUserProduct(prodId) },
                                     onDeleteRecipe = { catalogViewModel.deleteRecipe(it) },
                                     onOpenNewRecipeBuilder = { catalogViewModel.openNewRecipeBuilder() },
                                     onOpenEditRecipeBuilder = { catalogViewModel.openEditRecipeBuilder(it) },

@@ -120,6 +120,22 @@ data class ProductDto(
     val carbsPer100g: Double,
     val fiberPer100g: Double,
     val defaultServingG: Int,
+    val barcode: String? = null,
+    val verified: Boolean? = null,
+    val createdByUserId: Long? = null
+)
+
+/** Запрос создания пользовательского продукта (`POST /api/products`). */
+data class CreateUserProductRequestDto(
+    val name: String,
+    val categoryId: Long? = null,
+    val categoryName: String? = null,
+    val caloriesPer100g: Double,
+    val proteinPer100g: Double,
+    val fatPer100g: Double,
+    val carbsPer100g: Double,
+    val fiberPer100g: Double,
+    val defaultServingG: Int? = 100,
     val barcode: String? = null
 )
 
@@ -424,6 +440,18 @@ interface SpringCalorieApi {
     suspend fun getProductByBarcode(
         @Path("barcode") barcode: String
     ): Response<ProductDto>
+
+    @POST("api/products")
+    suspend fun createUserProduct(
+        @Header("Authorization") bearerToken: String,
+        @Body request: CreateUserProductRequestDto
+    ): Response<ProductDto>
+
+    @DELETE("api/products/{id}")
+    suspend fun deleteUserProduct(
+        @Header("Authorization") bearerToken: String,
+        @Path("id") id: Long
+    ): Response<Unit>
 
     @POST("api/products/import-barcode")
     suspend fun importProductByBarcode(

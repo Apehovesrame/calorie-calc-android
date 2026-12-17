@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.MoreVert
@@ -626,6 +627,7 @@ fun MealDetailModalSheet(
     onMoveEntryClick: (DiaryEntryEntity) -> Unit,
     onEditEntry: (DiaryEntryEntity) -> Unit,
     onDeleteEntry: (Long) -> Unit,
+    onSaveEntryToFavorites: ((DiaryEntryEntity) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -718,7 +720,7 @@ fun MealDetailModalSheet(
                         MacroPill("Жиры", "${section.consumedSummary.fat} г", colors.fat)
                         MacroPill("Углеводы", "${section.consumedSummary.carbs} г", colors.carbs)
                     }
-                    val totalWeight = section.entries.filter { it.itemType != DiaryItemType.QUICK }.sumOf { it.weightGrams }.roundToInt()
+                    val totalWeight = section.entries.sumOf { it.weightGrams }.roundToInt()
                     val fiberText = if (section.consumedSummary.fiber > 0.0) " • Клетчатка: ${section.consumedSummary.fiber} г" else ""
                     Text(
                         text = "Общий вес: $totalWeight г$fiberText",
@@ -769,7 +771,7 @@ fun MealDetailModalSheet(
                                     Text(entry.itemName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         text = if (entry.itemType == DiaryItemType.QUICK) {
-                                            "${entry.calories.roundToInt()} ккал • Быстрая запись"
+                                            "${entry.calories.roundToInt()} ккал • Быстрая запись • ${entry.weightGrams.roundToInt()} г"
                                         } else {
                                             "${entry.calories.roundToInt()} ккал • ${entry.weightGrams.roundToInt()} г"
                                         },
@@ -806,13 +808,21 @@ fun MealDetailModalSheet(
                                                 onMoveEntryClick(entry)
                                             }
                                         )
-                                        if (entry.itemType != DiaryItemType.QUICK) {
+                                        DropdownMenuItem(
+                                            text = { Text("Изменить массу") },
+                                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                                            onClick = {
+                                                entryMenuOpen = false
+                                                onEditEntry(entry)
+                                            }
+                                        )
+                                        if (onSaveEntryToFavorites != null) {
                                             DropdownMenuItem(
-                                                text = { Text("Изменить массу") },
-                                                leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                                                text = { Text("В избранное") },
+                                                leadingIcon = { Icon(Icons.Rounded.FavoriteBorder, contentDescription = null) },
                                                 onClick = {
                                                     entryMenuOpen = false
-                                                    onEditEntry(entry)
+                                                    onSaveEntryToFavorites(entry)
                                                 }
                                             )
                                         }

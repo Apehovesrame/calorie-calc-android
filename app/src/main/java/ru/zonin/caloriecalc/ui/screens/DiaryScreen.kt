@@ -134,13 +134,14 @@ fun DiaryScreen(
     onImportExternalFood: (suspend (OpenFoodFactsProduct) -> Result<ProductEntity>)? = null,
     onToggleFavoriteProduct: ((Long) -> Unit)? = null,
     onToggleFavoriteRecipe: ((Long, Boolean) -> Unit)? = null,
+    onSaveEntryToFavorites: ((DiaryEntryEntity) -> Unit)? = null,
     onUpdateGoal: (FitnessGoal) -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onSelectDate: (LocalDate) -> Unit,
     onShiftDate: (Long) -> Unit,
     onAddProductToMeal: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipeToMeal: (MealType, RecipeEntity, Double) -> Unit,
-    onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double) -> Unit = { _, _, _, _, _, _, _ -> },
+    onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double, Double, Boolean) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
     onCopyMealOrEntryToTargets: (MealType?, MealType, List<LocalDate>, DiaryEntryEntity?, Boolean) -> Unit = { _, _, _, _, _ -> },
     onAddActivity: (WorkoutType, String?, Int) -> Unit = { _, _, _ -> },
     onDeleteActivity: (Long) -> Unit = {},
@@ -537,6 +538,7 @@ fun DiaryScreen(
             favoriteProductIds = favoriteProductIds,
             onToggleFavoriteProduct = onToggleFavoriteProduct,
             onToggleFavoriteRecipe = onToggleFavoriteRecipe,
+            onSaveQuickEntryToFavorites = onSaveEntryToFavorites,
             onAddProduct = onAddProductToMeal,
             onAddRecipe = onAddRecipeToMeal,
             onAddQuickCalories = onAddQuickCalories,
@@ -604,6 +606,7 @@ fun DiaryScreen(
                 },
                 onEditEntry = { editingEntry = it },
                 onDeleteEntry = onDeleteEntry,
+                onSaveEntryToFavorites = onSaveEntryToFavorites,
                 onDismiss = { detailMeal = null }
             )
         }

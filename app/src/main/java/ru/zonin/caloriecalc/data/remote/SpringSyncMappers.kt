@@ -116,7 +116,11 @@ object SpringSyncMappers {
         iconKey = iconKey.ifBlank { "category" }
     )
 
-    fun ProductDto.toLocalEntity(localId: Long = 0L, resolvedCategoryId: Long): ProductEntity = ProductEntity(
+    fun ProductDto.toLocalEntity(
+        localId: Long = 0L,
+        resolvedCategoryId: Long,
+        resolvedAuthorId: Long? = createdByUserId
+    ): ProductEntity = ProductEntity(
         id = localId,
         name = name,
         categoryId = resolvedCategoryId,
@@ -125,10 +129,10 @@ object SpringSyncMappers {
         fatPer100g = fatPer100g,
         carbsPer100g = carbsPer100g,
         fiberPer100g = fiberPer100g,
-        defaultServingG = defaultServingG.coerceIn(1, 2000),
+        defaultServingG = defaultServingG.coerceIn(1, 5000),
         barcode = barcode?.trim()?.takeIf { it.isNotEmpty() },
-        isVerified = true,
-        createdByUserId = null
+        isVerified = verified ?: true,
+        createdByUserId = resolvedAuthorId
     )
 
     fun DiaryEntryDto.toLocalEntity(

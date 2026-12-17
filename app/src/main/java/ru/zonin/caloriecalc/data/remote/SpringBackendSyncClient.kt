@@ -316,6 +316,7 @@ class SpringBackendSyncClient(
         timeHhMm: String,
         mealType: MealType,
         itemName: String,
+        weightGrams: Double,
         calories: Double,
         protein: Double,
         fat: Double,
@@ -331,7 +332,7 @@ class SpringBackendSyncClient(
                     timeHhMm = timeHhMm,
                     mealType = mealType.name,
                     itemType = "QUICK",
-                    weightGrams = 100.0,
+                    weightGrams = weightGrams.coerceIn(1.0, 5000.0),
                     itemName = itemName,
                     calories = calories,
                     protein = protein,
@@ -377,7 +378,7 @@ class SpringBackendSyncClient(
                         DiaryItemType.RECIPE -> pushDiaryRecipeEntry(targetIso, singleEntry.timeHhMm, effectiveMeal, singleEntry.itemName, singleEntry.weightGrams)
                         DiaryItemType.QUICK -> pushDiaryQuickCalories(
                             targetIso, singleEntry.timeHhMm, effectiveMeal, singleEntry.itemName,
-                            singleEntry.calories, singleEntry.protein, singleEntry.fat, singleEntry.carbs, singleEntry.fiber
+                            singleEntry.weightGrams, singleEntry.calories, singleEntry.protein, singleEntry.fat, singleEntry.carbs, singleEntry.fiber
                         )
                     }
                 }
@@ -553,6 +554,43 @@ class SpringBackendSyncClient(
         }
     }
 
+    suspend fun pushCreateUserProduct(product: ProductEntity): ProductDto? {
+        val (api, bearer) = activeContext() ?: return null
+        return runCatching {
+            val localCat = categoryDao.getAllCategories().firstOrNull { it.id == product.categoryId }
+            val remoteCatId = resolveRemoteCategoryId(api, product.categoryId)
+            val resp = api.createUserProduct(
+                bearer,
+                CreateUserProductRequestDto(
+                    name = product.name,
+                    categoryId = remoteCatId,
+                    categoryName = localCat?.name,
+                    caloriesPer100g = product.caloriesPer100g,
+                    proteinPer100g = product.proteinPer100g,
+                    fatPer100g = product.fatPer100g,
+                    carbsPer100g = product.carbsPer100g,
+                    fiberPer100g = product.fiberPer100g,
+                    defaultServingG = product.defaultServingG.coerceIn(1, 5000),
+                    barcode = product.barcode
+                )
+            )
+            if (resp.isSuccessful) resp.body() else null
+        }.getOrNull()
+    }
+
+    suspend fun pushDeleteUserProduct(productName: String, isAdmin: Boolean) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            val remoteId = api.getProducts(query = productName).body()
+                ?.firstOrNull { it.name.equals(productName, ignoreCase = true) }?.id ?: return
+            if (isAdmin) {
+                api.deleteProduct(bearer, remoteId)
+            } else {
+                api.deleteUserProduct(bearer, remoteId)
+            }
+        }
+    }
+
     suspend fun pushAdminDeleteProduct(productName: String) {
         val (api, bearer) = activeContext() ?: return
         runCatching {
@@ -681,7 +719,8 @@ class SpringBackendSyncClient(
         val remoteProds = api.getProducts().body().orEmpty()
         val fallbackProdCatId = remoteCatToLocalCat.values.firstOrNull()
             ?: categoryDao.getAllCategories().firstOrNull()?.id ?: 1L
-        val remoteProdToLocalProd = syncProducts(remoteProds, remoteCatToLocalCat, fallbackProdCatId)
+        val remoteSelfId = runCatching { api.getProfile(bearer).body()?.id }.getOrNull()
+        val remoteProdToLocalProd = syncProducts(remoteProds, remoteCatToLocalCat, fallbackProdCatId, remoteSelfId, localUser.id)
 
         val remoteRecipes = api.getRecipes(bearer).body().orEmpty()
         val fallbackRecCatId = categoryDao.getAllCategories()
@@ -867,21 +906,28 @@ class SpringBackendSyncClient(
     private suspend fun syncProducts(
         remoteProds: List<ProductDto>,
         catMap: Map<Long, Long>,
-        fallbackCatId: Long
+        fallbackCatId: Long,
+        remoteCurrentUserId: Long? = null,
+        localCurrentUserId: Long? = null
     ): Map<Long, Long> {
         val localProds = productDao.getAllProducts().toMutableList()
         val idMap = mutableMapOf<Long, Long>()
         for (rp in remoteProds) {
             val remoteId = rp.id ?: continue
             val localCatId = catMap[rp.categoryId] ?: fallbackCatId
+            val resolvedAuthorId = if (rp.createdByUserId != null && remoteCurrentUserId != null && rp.createdByUserId == remoteCurrentUserId) {
+                localCurrentUserId ?: rp.createdByUserId
+            } else {
+                rp.createdByUserId
+            }
             val existing = localProds.firstOrNull { it.name.equals(rp.name, ignoreCase = true) }
             if (existing != null) {
-                val updated = rp.toLocalEntity(localId = existing.id, resolvedCategoryId = localCatId)
+                val updated = rp.toLocalEntity(localId = existing.id, resolvedCategoryId = localCatId, resolvedAuthorId = resolvedAuthorId)
                 productDao.updateProduct(updated)
                 idMap[remoteId] = existing.id
             } else {
                 val idBusy = localProds.any { it.id == remoteId }
-                val candidate = rp.toLocalEntity(localId = if (idBusy) 0L else remoteId, resolvedCategoryId = localCatId)
+                val candidate = rp.toLocalEntity(localId = if (idBusy) 0L else remoteId, resolvedCategoryId = localCatId, resolvedAuthorId = resolvedAuthorId)
                 val insertedId = productDao.insertProduct(candidate)
                 localProds += candidate.copy(id = insertedId)
                 idMap[remoteId] = insertedId

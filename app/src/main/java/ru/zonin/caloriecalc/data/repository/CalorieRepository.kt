@@ -43,6 +43,7 @@ import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
 import ru.zonin.caloriecalc.domain.model.WorkoutType
+import kotlin.math.roundToInt
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -408,9 +409,89 @@ class CalorieRepository(
     suspend fun deleteProduct(productId: Long) {
         val productName = productDao.getById(productId)?.name
         productDao.deleteProductById(productId)
+        val settings = preferences.settingsFlow.first()
+        if (productId in settings.favoriteProductIds) {
+            preferences.toggleFavoriteProduct(productId)
+        }
         if (!productName.isNullOrBlank()) {
             springSync.pushAdminDeleteProduct(productName)
         }
+    }
+
+    suspend fun deleteUserProduct(userId: Long, isAdmin: Boolean, productId: Long): Result<String> {
+        val existing = productDao.getById(productId)
+            ?: return Result.failure(IllegalStateException("Продукт не найден"))
+        if (!isAdmin && existing.createdByUserId != userId) {
+            return Result.failure(IllegalStateException("Можно удалять только продукты, созданные вами"))
+        }
+        productDao.deleteProductById(productId)
+        val settings = preferences.settingsFlow.first()
+        if (productId in settings.favoriteProductIds) {
+            preferences.toggleFavoriteProduct(productId)
+        }
+        springSync.pushDeleteUserProduct(existing.name, isAdmin)
+        return Result.success("Продукт «${existing.name}» удалён")
+    }
+
+    suspend fun saveQuickItemAsFavoriteProduct(
+        userId: Long,
+        itemName: String,
+        weightGrams: Double,
+        calories: Double,
+        protein: Double,
+        fat: Double,
+        carbs: Double,
+        fiber: Double
+    ): ProductEntity {
+        val cleanName = itemName.trim().ifEmpty { "Быстрые калории" }.take(120)
+        val cleanW = weightGrams.coerceIn(1.0, 5000.0)
+        val factor = 100.0 / cleanW
+        val round1 = { v: Double -> ((v.coerceAtLeast(0.0) * 10.0).toInt() / 10.0) }
+        val cal100 = round1(calories * factor).coerceIn(0.0, 5000.0)
+        val prot100 = round1(protein * factor).coerceIn(0.0, 500.0)
+        val fat100 = round1(fat * factor).coerceIn(0.0, 500.0)
+        val carb100 = round1(carbs * factor).coerceIn(0.0, 500.0)
+        val fib100 = round1(fiber * factor).coerceIn(0.0, 500.0)
+        val servingG = cleanW.roundToInt().coerceIn(1, 5000)
+
+        val existing = productDao.findByNameIgnoreCase(cleanName)
+        val saved: ProductEntity = if (existing != null && existing.createdByUserId == userId) {
+            val updated = existing.copy(
+                caloriesPer100g = cal100,
+                proteinPer100g = prot100,
+                fatPer100g = fat100,
+                carbsPer100g = carb100,
+                fiberPer100g = fib100,
+                defaultServingG = servingG
+            )
+            productDao.updateProduct(updated)
+            updated
+        } else if (existing != null) {
+            existing
+        } else {
+            val catId = resolveOrCreateProductCategoryId("Готовые блюда")
+            val candidate = ProductEntity(
+                name = cleanName,
+                categoryId = catId,
+                caloriesPer100g = cal100,
+                proteinPer100g = prot100,
+                fatPer100g = fat100,
+                carbsPer100g = carb100,
+                fiberPer100g = fib100,
+                defaultServingG = servingG,
+                barcode = null,
+                isVerified = false,
+                createdByUserId = userId
+            )
+            val newId = productDao.insertProduct(candidate)
+            candidate.copy(id = newId)
+        }
+        val settings = preferences.settingsFlow.first()
+        if (saved.id !in settings.favoriteProductIds) {
+            preferences.toggleFavoriteProduct(saved.id)
+        }
+        springSync.pushCreateUserProduct(saved)
+        return saved
     }
 
     suspend fun addCategory(name: String, type: CategoryType): Long {
@@ -726,15 +807,32 @@ class CalorieRepository(
         protein: Double,
         fat: Double,
         carbs: Double,
-        fiber: Double
+        fiber: Double,
+        weightGrams: Double = 100.0,
+        saveAsFavoriteProduct: Boolean = false
     ) {
         val cleanTitle = itemName.trim().ifEmpty { "Быстрые калории" }
+        val cleanWeight = ((weightGrams.coerceIn(1.0, 5000.0) * 10.0).toInt() / 10.0)
         val cleanCal = ((calories.coerceIn(1.0, 5000.0) * 10.0).toInt() / 10.0)
         val cleanP = ((protein.coerceAtLeast(0.0) * 10.0).toInt() / 10.0)
         val cleanF = ((fat.coerceAtLeast(0.0) * 10.0).toInt() / 10.0)
         val cleanC = ((carbs.coerceAtLeast(0.0) * 10.0).toInt() / 10.0)
         val cleanFiber = ((fiber.coerceAtLeast(0.0) * 10.0).toInt() / 10.0)
         val timeHhMm = LocalTime.now().format(timeFormatter)
+        if (saveAsFavoriteProduct) {
+            val savedProd = saveQuickItemAsFavoriteProduct(
+                userId = userId,
+                itemName = cleanTitle,
+                weightGrams = cleanWeight,
+                calories = cleanCal,
+                protein = cleanP,
+                fat = cleanF,
+                carbs = cleanC,
+                fiber = cleanFiber
+            )
+            addProductToDiary(userId, dateIso, mealType, savedProd, cleanWeight)
+            return
+        }
         diaryDao.insertEntry(
             DiaryEntryEntity(
                 userId = userId,
@@ -743,7 +841,7 @@ class CalorieRepository(
                 mealType = mealType,
                 itemType = DiaryItemType.QUICK,
                 itemName = cleanTitle,
-                weightGrams = 100.0,
+                weightGrams = cleanWeight,
                 calories = cleanCal,
                 protein = cleanP,
                 fat = cleanF,
@@ -751,7 +849,18 @@ class CalorieRepository(
                 fiber = cleanFiber
             )
         )
-        springSync.pushDiaryQuickCalories(dateIso, timeHhMm, mealType, cleanTitle, cleanCal, cleanP, cleanF, cleanC, cleanFiber)
+        springSync.pushDiaryQuickCalories(
+            dateIso = dateIso,
+            timeHhMm = timeHhMm,
+            mealType = mealType,
+            itemName = cleanTitle,
+            weightGrams = cleanWeight,
+            calories = cleanCal,
+            protein = cleanP,
+            fat = cleanF,
+            carbs = cleanC,
+            fiber = cleanFiber
+        )
     }
 
     suspend fun copyDiaryEntries(

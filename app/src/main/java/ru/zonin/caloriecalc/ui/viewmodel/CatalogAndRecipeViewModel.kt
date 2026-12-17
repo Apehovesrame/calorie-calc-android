@@ -198,6 +198,18 @@ class CatalogAndRecipeViewModel(private val repository: CalorieRepository) : Vie
         }
     }
 
+    fun deleteUserProduct(productId: Long) {
+        val user = currentUserState.value ?: return
+        viewModelScope.launch {
+            val result = repository.deleteUserProduct(
+                userId = user.id,
+                isAdmin = user.role == UserRole.ADMIN,
+                productId = productId
+            )
+            statusMessage.value = result.getOrElse { it.message ?: "Не удалось удалить продукт" }
+        }
+    }
+
     fun deleteRecipe(recipeId: Long) {
         viewModelScope.launch {
             repository.deleteRecipe(recipeId)

@@ -1,5 +1,6 @@
 package ru.zonin.caloriecalc.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -104,9 +106,10 @@ fun AddFoodToMealSheet(
     favoriteProductIds: Set<Long> = emptySet(),
     onToggleFavoriteProduct: ((Long) -> Unit)? = null,
     onToggleFavoriteRecipe: ((Long, Boolean) -> Unit)? = null,
+    onSaveQuickEntryToFavorites: ((DiaryEntryEntity) -> Unit)? = null,
     onAddProduct: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipe: (MealType, RecipeEntity, Double) -> Unit,
-    onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double) -> Unit = { _, _, _, _, _, _, _ -> },
+    onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double, Double, Boolean) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
     onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null,
     onSearchExternalFood: (suspend (String) -> Result<List<OpenFoodFactsProduct>>)? = null,
     onImportExternalFood: (suspend (OpenFoodFactsProduct) -> Result<ProductEntity>)? = null,
@@ -148,6 +151,7 @@ fun AddFoodToMealSheet(
 
     var pendingProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var pendingRecipe by remember { mutableStateOf<RecipeEntity?>(null) }
+    var pendingQuickEntry by remember { mutableStateOf<DiaryEntryEntity?>(null) }
     var pendingDefaultGrams by remember { mutableStateOf<Double?>(null) }
 
     val filteredProducts = remember(products, searchQuery, selectedProductCatId) {
@@ -332,8 +336,8 @@ fun AddFoodToMealSheet(
                 ) {
                     QuickCaloriesInputBlock(
                         selectedMeal = selectedMeal,
-                        onAddQuick = { title, cal, p, f, c, fib ->
-                            onAddQuickCalories(selectedMeal, title, cal, p, f, c, fib)
+                        onAddQuick = { title, weight, cal, p, f, c, fib, saveAsFav ->
+                            onAddQuickCalories(selectedMeal, title, cal, p, f, c, fib, weight, saveAsFav)
                             onDismiss()
                         }
                     )
@@ -531,7 +535,7 @@ fun AddFoodToMealSheet(
                             }
                         } else {
                             items(filteredHistory, key = { "h_${it.id}" }) { entry ->
-                                val resolvedProduct = if (entry.itemType == DiaryItemType.PRODUCT) {
+                                val resolvedProduct = if (entry.itemType == DiaryItemType.PRODUCT || entry.itemType == DiaryItemType.QUICK) {
                                     products.firstOrNull {
                                         (entry.productId != null && it.product.id == entry.productId) ||
                                             it.product.name.equals(entry.itemName, ignoreCase = true)
@@ -543,18 +547,21 @@ fun AddFoodToMealSheet(
                                             it.recipe.name.equals(entry.itemName, ignoreCase = true)
                                     }?.recipe
                                 } else null
-                                val canRepeat = resolvedProduct != null || resolvedRecipe != null
+                                val isFavHistory = when {
+                                    resolvedProduct != null -> resolvedProduct.id in favoriteProductIds
+                                    resolvedRecipe != null -> resolvedRecipe.isFavorite
+                                    else -> false
+                                }
 
                                 Card(
                                     onClick = {
                                         pendingDefaultGrams = entry.weightGrams
-                                        if (resolvedProduct != null) {
-                                            pendingProduct = resolvedProduct
-                                        } else if (resolvedRecipe != null) {
-                                            pendingRecipe = resolvedRecipe
+                                        when {
+                                            resolvedProduct != null -> pendingProduct = resolvedProduct
+                                            resolvedRecipe != null -> pendingRecipe = resolvedRecipe
+                                            else -> pendingQuickEntry = entry
                                         }
                                     },
-                                    enabled = canRepeat,
                                     shape = RoundedCornerShape(14.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                                 ) {
@@ -579,7 +586,22 @@ fun AddFoodToMealSheet(
                                                 MacroPill("У", "${entry.carbs.roundToInt()}г", colors.carbs)
                                             }
                                         }
-                                        if (canRepeat) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(
+                                                onClick = {
+                                                    when {
+                                                        resolvedProduct != null -> onToggleFavoriteProduct?.invoke(resolvedProduct.id)
+                                                        resolvedRecipe != null -> onToggleFavoriteRecipe?.invoke(resolvedRecipe.id, !resolvedRecipe.isFavorite)
+                                                        else -> onSaveQuickEntryToFavorites?.invoke(entry)
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isFavHistory) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                                    contentDescription = "В избранное",
+                                                    tint = if (isFavHistory) colors.carbs else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                             Icon(Icons.Rounded.Add, contentDescription = "Повторить", tint = MaterialTheme.colorScheme.primary)
                                         }
                                     }
@@ -664,6 +686,60 @@ fun AddFoodToMealSheet(
             },
             onDismiss = {
                 pendingRecipe = null
+                pendingDefaultGrams = null
+            }
+        )
+    }
+
+    pendingQuickEntry?.let { qEntry ->
+        val safeWeight = qEntry.weightGrams.coerceAtLeast(1.0)
+        val scale100 = 100.0 / safeWeight
+        val matchedProd = products.firstOrNull { it.product.name.equals(qEntry.itemName, ignoreCase = true) }?.product
+        FoodDetailAddSheet(
+            headerLabel = if (matchedProd != null) "Продукт" else "Быстрая запись",
+            title = qEntry.itemName,
+            subtitle = "Из недавней истории",
+            initialMeal = selectedMeal,
+            defaultGrams = pendingDefaultGrams ?: safeWeight,
+            caloriesPer100g = qEntry.calories * scale100,
+            proteinPer100g = qEntry.protein * scale100,
+            fatPer100g = qEntry.fat * scale100,
+            carbsPer100g = qEntry.carbs * scale100,
+            fiberPer100g = qEntry.fiber * scale100,
+            servingWeightHintG = safeWeight,
+            barcode = matchedProd?.barcode,
+            isVerified = matchedProd?.isVerified == true,
+            isFavorite = matchedProd != null && matchedProd.id in favoriteProductIds,
+            onToggleFavorite = {
+                if (matchedProd != null) {
+                    onToggleFavoriteProduct?.invoke(matchedProd.id)
+                } else {
+                    onSaveQuickEntryToFavorites?.invoke(qEntry)
+                }
+            },
+            onConfirm = { targetMealChoice, grams ->
+                if (matchedProd != null) {
+                    onAddProduct(targetMealChoice, matchedProd, grams)
+                } else {
+                    val factor = grams / safeWeight
+                    onAddQuickCalories(
+                        targetMealChoice,
+                        qEntry.itemName,
+                        qEntry.calories * factor,
+                        qEntry.protein * factor,
+                        qEntry.fat * factor,
+                        qEntry.carbs * factor,
+                        qEntry.fiber * factor,
+                        grams,
+                        false
+                    )
+                }
+                pendingQuickEntry = null
+                pendingDefaultGrams = null
+                onDismiss()
+            },
+            onDismiss = {
+                pendingQuickEntry = null
                 pendingDefaultGrams = null
             }
         )
@@ -1155,14 +1231,25 @@ private fun FoodDetailNutrientRow(
 @Composable
 private fun QuickCaloriesInputBlock(
     selectedMeal: MealType,
-    onAddQuick: (title: String, cal: Double, prot: Double, fat: Double, carbs: Double, fiber: Double) -> Unit
+    onAddQuick: (
+        title: String,
+        weightGrams: Double,
+        cal: Double,
+        prot: Double,
+        fat: Double,
+        carbs: Double,
+        fiber: Double,
+        saveAsFavorite: Boolean
+    ) -> Unit
 ) {
     var nameText by rememberSaveable { mutableStateOf("") }
     var calText by rememberSaveable { mutableStateOf("") }
+    var weightText by rememberSaveable { mutableStateOf("100") }
     var protText by rememberSaveable { mutableStateOf("") }
     var fatText by rememberSaveable { mutableStateOf("") }
     var carbText by rememberSaveable { mutableStateOf("") }
     var fiberText by rememberSaveable { mutableStateOf("") }
+    var saveAsFavorite by rememberSaveable { mutableStateOf(false) }
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -1174,14 +1261,14 @@ private fun QuickCaloriesInputBlock(
             .padding(vertical = 4.dp)
     ) {
         Text(
-            text = "Добавьте блюдо одной цифрой калорий без выбора ингредиентов (БЖУ и клетчатка — по желанию).",
+            text = "Добавьте блюдо одной цифрой калорий с указанием граммовки (БЖУ и клетчатка — по желанию).",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         OutlinedTextField(
             value = nameText,
             onValueChange = { nameText = it },
-            label = { Text("Название (напр. Обед в кафе)") },
+            label = { Text("Название (напр. Кофе или Обед в кафе)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1206,9 +1293,17 @@ private fun QuickCaloriesInputBlock(
                     .testTag("quick_cal_input")
             )
             OutlinedTextField(
+                value = weightText,
+                onValueChange = { weightText = it; errorText = null },
+                label = { Text("Граммовка (г)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
                 value = fiberText,
                 onValueChange = { fiberText = it },
-                label = { Text("Клетчатка (г)") },
+                label = { Text("Клетчатка") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.weight(1f)
@@ -1240,20 +1335,41 @@ private fun QuickCaloriesInputBlock(
                 modifier = Modifier.weight(1f)
             )
         }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { saveAsFavorite = !saveAsFavorite }
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = saveAsFavorite,
+                onCheckedChange = { saveAsFavorite = it }
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Сохранить как мой продукт и добавить в «Избранное»",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
         if (errorText != null) {
             Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
         Button(
             onClick = {
                 val cal = calText.trim().replace(',', '.').toDoubleOrNull()
+                val rawWeight = weightText.trim()
+                val weight = if (rawWeight.isEmpty()) 100.0 else rawWeight.replace(',', '.').toDoubleOrNull()
                 if (cal == null || cal < 1.0 || cal > 5000.0) {
                     errorText = "Укажите калории от 1 до 5000 ккал"
+                } else if (weight == null || weight < 1.0 || weight > 5000.0) {
+                    errorText = "Укажите граммовку от 1 до 5000 г"
                 } else {
                     val p = protText.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                     val f = fatText.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                     val c = carbText.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                     val fib = fiberText.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-                    onAddQuick(nameText.trim().ifEmpty { "Быстрые калории" }, cal, p, f, c, fib)
+                    onAddQuick(nameText.trim().ifEmpty { "Быстрые калории" }, weight, cal, p, f, c, fib, saveAsFavorite)
                 }
             },
             modifier = Modifier

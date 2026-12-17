@@ -147,7 +147,7 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         val cutoff14 = today.minusDays(14).toString()
 
         val distinctHistory = historyBundle.history90d
-            .filter { it.dateIso >= cutoff14 && it.itemType != ru.zonin.caloriecalc.domain.model.DiaryItemType.QUICK }
+            .filter { it.dateIso >= cutoff14 }
             .distinctBy { "${it.itemType.name}_${it.productId ?: 0L}_${it.recipeId ?: 0L}_${it.itemName}" }
             .take(25)
 
@@ -302,14 +302,67 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         protein: Double,
         fat: Double,
         carbs: Double,
-        fiber: Double
+        fiber: Double,
+        weightGrams: Double = 100.0,
+        saveAsFavoriteProduct: Boolean = false
     ) {
         val userId = currentUserState.value?.id ?: return
         val dateIso = selectedDateFlow.value.toString()
         viewModelScope.launch {
-            repository.addQuickCaloriesToDiary(userId, dateIso, mealType, itemName, calories, protein, fat, carbs, fiber)
+            repository.addQuickCaloriesToDiary(
+                userId = userId,
+                dateIso = dateIso,
+                mealType = mealType,
+                itemName = itemName,
+                calories = calories,
+                protein = protein,
+                fat = fat,
+                carbs = carbs,
+                fiber = fiber,
+                weightGrams = weightGrams,
+                saveAsFavoriteProduct = saveAsFavoriteProduct
+            )
             val title = itemName.trim().ifEmpty { "Быстрые калории" }
-            feedbackFlow.value = "Добавлено в ${mealType.displayName}: $title (${calories.toInt()} ккал)"
+            feedbackFlow.value = if (saveAsFavoriteProduct) {
+                "Добавлено и сохранено в «Избранное»: $title (${weightGrams.toInt()} г)"
+            } else {
+                "Добавлено в ${mealType.displayName}: $title (${calories.toInt()} ккал)"
+            }
+        }
+    }
+
+    fun saveEntryToFavorites(entry: DiaryEntryEntity) {
+        val userId = currentUserState.value?.id ?: return
+        viewModelScope.launch {
+            when (entry.itemType) {
+                ru.zonin.caloriecalc.domain.model.DiaryItemType.PRODUCT -> {
+                    val prodId = entry.productId
+                    if (prodId != null) {
+                        repository.toggleFavoriteProduct(prodId)
+                        feedbackFlow.value = "Обновлено избранное для «${entry.itemName}»"
+                    }
+                }
+                ru.zonin.caloriecalc.domain.model.DiaryItemType.RECIPE -> {
+                    val recId = entry.recipeId
+                    if (recId != null) {
+                        repository.toggleRecipeFavorite(recId, false)
+                        feedbackFlow.value = "«${entry.itemName}» добавлен в избранное"
+                    }
+                }
+                ru.zonin.caloriecalc.domain.model.DiaryItemType.QUICK -> {
+                    repository.saveQuickItemAsFavoriteProduct(
+                        userId = userId,
+                        itemName = entry.itemName,
+                        weightGrams = entry.weightGrams,
+                        calories = entry.calories,
+                        protein = entry.protein,
+                        fat = entry.fat,
+                        carbs = entry.carbs,
+                        fiber = entry.fiber
+                    )
+                    feedbackFlow.value = "«${entry.itemName}» сохранён в «Мои продукты» и «Избранное»"
+                }
+            }
         }
     }
 
