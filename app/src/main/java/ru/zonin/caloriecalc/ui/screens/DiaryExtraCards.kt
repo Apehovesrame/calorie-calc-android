@@ -712,7 +712,7 @@ fun NutritionScoreDetailDialog(
                     }
                 }
                 Text(
-                    text = "Шкала: 85–100 Отлично • 65–84 Хорошо • 40–64 Удовлетворительно • 0–39 Нужно скорректировать.",
+                    text = "Шкала: 85–100 Отлично • 65–84 Хорошо • 40–64 Удовлетворительно • 0–39 Коррекция.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

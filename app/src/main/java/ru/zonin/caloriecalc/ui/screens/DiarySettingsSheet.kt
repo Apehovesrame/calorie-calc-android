@@ -143,7 +143,7 @@ fun DiarySettingsSheet(
                     SettingsNavPillRow(
                         icon = Icons.Rounded.PieChart,
                         title = "Дашборд",
-                        valueText = if (diarySettings.showNutritionDashboard && diarySettings.showWeekStrip) "" else "Настроено",
+                        valueText = if (diarySettings.showWeekStrip) "" else "Настроено",
                         tag = "diary_settings_dashboard_row",
                         onClick = { page = DiarySettingsPage.DASHBOARD }
                     )
@@ -183,14 +183,6 @@ fun DiarySettingsSheet(
                 }
 
                 DiarySettingsPage.DASHBOARD -> {
-                    SettingsTogglePillRow(
-                        title = "Сводка питания (КБЖУ)",
-                        subtitle = "Дуговой индикатор калорий и прогресс-бары БЖУ",
-                        checked = diarySettings.showNutritionDashboard,
-                        onCheckedChange = {
-                            onUpdateDiarySettings(diarySettings.copy(showNutritionDashboard = it))
-                        }
-                    )
                     SettingsTogglePillRow(
                         title = "Шкала клетчатки (г / 30 г)",
                         subtitle = "Пищевые волокна под прогрессом БЖУ",

@@ -504,7 +504,7 @@ object NutritionCalculator {
             total >= 85 -> "Отлично"
             total >= 65 -> "Хорошо"
             total >= 40 -> "Удовлетворительно"
-            else -> "Нужно скорректировать"
+            else -> "Коррекция"
         }
         return DailyNutritionScore(total, label, calScore, macroScore, waterScore, fiberScore)
     }

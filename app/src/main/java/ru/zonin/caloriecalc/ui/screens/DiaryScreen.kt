@@ -276,52 +276,48 @@ fun DiaryScreen(
             }
 
             // Главный дашборд: КБЖУ + Вода (адаптивно: рядом на планшете, друг под другом на телефоне)
-            if (diarySettings.showNutritionDashboard || diarySettings.showWaterTracker) {
-                item {
-                    if (isWideLayout && diarySettings.showNutritionDashboard && diarySettings.showWaterTracker) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            NutritionDashboardCard(
-                                user = user,
-                                diaryState = diaryState,
-                                showFiberBar = diarySettings.showFiberBar,
-                                showInsightsBar = diarySettings.showInsightsBar,
-                                onScoreClick = { showScoreDialog = true },
-                                modifier = Modifier.weight(1.3f)
-                            )
+            item {
+                if (isWideLayout && diarySettings.showWaterTracker) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        NutritionDashboardCard(
+                            user = user,
+                            diaryState = diaryState,
+                            showFiberBar = diarySettings.showFiberBar,
+                            showInsightsBar = diarySettings.showInsightsBar,
+                            onScoreClick = { showScoreDialog = true },
+                            modifier = Modifier.weight(1.3f)
+                        )
+                        WaterTrackerCard(
+                            waterTotalMl = diaryState.waterTotalMl,
+                            waterTargetMl = user.waterTargetMl,
+                            onSetWaterTotal = onSetWaterTotal,
+                            onAdjustWater = { delta ->
+                                onSetWaterTotal((diaryState.waterTotalMl + delta).coerceIn(0, 5000))
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        NutritionDashboardCard(
+                            user = user,
+                            diaryState = diaryState,
+                            showFiberBar = diarySettings.showFiberBar,
+                            showInsightsBar = diarySettings.showInsightsBar,
+                            onScoreClick = { showScoreDialog = true }
+                        )
+                        if (diarySettings.showWaterTracker) {
                             WaterTrackerCard(
                                 waterTotalMl = diaryState.waterTotalMl,
                                 waterTargetMl = user.waterTargetMl,
                                 onSetWaterTotal = onSetWaterTotal,
                                 onAdjustWater = { delta ->
                                     onSetWaterTotal((diaryState.waterTotalMl + delta).coerceIn(0, 5000))
-                                },
-                                modifier = Modifier.weight(1f)
+                                }
                             )
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (diarySettings.showNutritionDashboard) {
-                                NutritionDashboardCard(
-                                    user = user,
-                                    diaryState = diaryState,
-                                    showFiberBar = diarySettings.showFiberBar,
-                                    showInsightsBar = diarySettings.showInsightsBar,
-                                    onScoreClick = { showScoreDialog = true }
-                                )
-                            }
-                            if (diarySettings.showWaterTracker) {
-                                WaterTrackerCard(
-                                    waterTotalMl = diaryState.waterTotalMl,
-                                    waterTargetMl = user.waterTargetMl,
-                                    onSetWaterTotal = onSetWaterTotal,
-                                    onAdjustWater = { delta ->
-                                        onSetWaterTotal((diaryState.waterTotalMl + delta).coerceIn(0, 5000))
-                                    }
-                                )
-                            }
                         }
                     }
                 }
