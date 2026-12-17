@@ -358,15 +358,13 @@ fun ProfileScreen(
                         Text("Уведомления", style = MaterialTheme.typography.titleMedium)
                     }
 
-                    val activeRemindersCount = listOf(
-                        settings.notifications.breakfastEnabled,
-                        settings.notifications.snackEnabled,
-                        settings.notifications.lunchEnabled,
-                        settings.notifications.dinnerEnabled,
-                        settings.notifications.waterEnabled,
-                        settings.notifications.activityEnabled,
-                        settings.notifications.weighInEnabled
-                    ).count { it }
+                    val visibleMealSet = settings.diarySettings.visibleMeals.ifEmpty { MealType.defaultEnabledSet }
+                    val activeRemindersCount = visibleMealSet.count { settings.notifications.isMealEnabled(it) } +
+                        listOf(
+                            settings.notifications.waterEnabled,
+                            settings.notifications.activityEnabled,
+                            settings.notifications.weighInEnabled
+                        ).count { it }
 
                     OutlinedButton(
                         onClick = { showNotificationsDialog = true },
@@ -540,6 +538,7 @@ fun ProfileScreen(
     if (showNotificationsDialog) {
         NotificationSettingsDialog(
             prefs = settings.notifications,
+            visibleMeals = settings.diarySettings.visibleMeals,
             onSave = {
                 onUpdateNotifications(it)
                 showNotificationsDialog = false
@@ -971,6 +970,7 @@ private fun MealDistributionDialog(
 @Composable
 private fun NotificationSettingsDialog(
     prefs: NotificationPreferences,
+    visibleMeals: Set<MealType>,
     onSave: (NotificationPreferences) -> Unit,
     onSendTest: () -> Unit,
     onDismiss: () -> Unit
@@ -988,14 +988,8 @@ private fun NotificationSettingsDialog(
         }
     }
 
-    var breakfast by rememberSaveable { mutableStateOf(prefs.breakfastEnabled) }
-    var breakfastTime by rememberSaveable { mutableStateOf(prefs.breakfastTime) }
-    var snack by rememberSaveable { mutableStateOf(prefs.snackEnabled) }
-    var snackTime by rememberSaveable { mutableStateOf(prefs.snackTime) }
-    var lunch by rememberSaveable { mutableStateOf(prefs.lunchEnabled) }
-    var lunchTime by rememberSaveable { mutableStateOf(prefs.lunchTime) }
-    var dinner by rememberSaveable { mutableStateOf(prefs.dinnerEnabled) }
-    var dinnerTime by rememberSaveable { mutableStateOf(prefs.dinnerTime) }
+    val activeMeals = MealType.entries.filter { it in visibleMeals }.ifEmpty { MealType.defaultEnabledSet.toList() }
+    var draftPrefs by remember(prefs) { mutableStateOf(prefs) }
     var water by rememberSaveable { mutableStateOf(prefs.waterEnabled) }
     var waterTimes by rememberSaveable { mutableStateOf(prefs.waterTimesList) }
     var activity by rememberSaveable { mutableStateOf(prefs.activityEnabled) }
@@ -1032,17 +1026,22 @@ private fun NotificationSettingsDialog(
                 }
 
                 Text("Приёмы пищи", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                TimedNotifRow("Завтрак", breakfast, breakfastTime, { breakfast = it; if (it) ensurePermissionIfNeeded() }) {
-                    breakfastTime = it; errorText = null
-                }
-                TimedNotifRow("Перекус", snack, snackTime, { snack = it; if (it) ensurePermissionIfNeeded() }) {
-                    snackTime = it; errorText = null
-                }
-                TimedNotifRow("Обед", lunch, lunchTime, { lunch = it; if (it) ensurePermissionIfNeeded() }) {
-                    lunchTime = it; errorText = null
-                }
-                TimedNotifRow("Ужин", dinner, dinnerTime, { dinner = it; if (it) ensurePermissionIfNeeded() }) {
-                    dinnerTime = it; errorText = null
+                activeMeals.forEach { meal ->
+                    val mealEnabled = draftPrefs.isMealEnabled(meal)
+                    val mealTimeVal = draftPrefs.mealTime(meal)
+                    TimedNotifRow(
+                        label = meal.displayName,
+                        checked = mealEnabled,
+                        timeHhMm = mealTimeVal,
+                        onCheckedChange = { checked ->
+                            draftPrefs = draftPrefs.withMeal(meal, checked, mealTimeVal)
+                            if (checked) ensurePermissionIfNeeded()
+                        },
+                        onTimeChange = { updated ->
+                            draftPrefs = draftPrefs.withMeal(meal, mealEnabled, updated)
+                            errorText = null
+                        }
+                    )
                 }
 
                 HorizontalDivider()
@@ -1153,7 +1152,8 @@ private fun NotificationSettingsDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val allTimes = listOf(breakfastTime, snackTime, lunchTime, dinnerTime, activityTime, weighTime) +
+                    val activeMealTimes = activeMeals.map { draftPrefs.mealTime(it) }
+                    val allTimes = activeMealTimes + listOf(activityTime, weighTime) +
                         (if (water) waterTimes else emptyList())
                     val timesValid = allTimes.all { ReminderTimeCalculator.isValidTimeHhMm(it) }
                     if (!timesValid) {
@@ -1161,16 +1161,14 @@ private fun NotificationSettingsDialog(
                         return@Button
                     }
                     val cleanedWater = waterTimes.map { it.trim() }.distinct().ifEmpty { listOf("12:00") }
+                    var finalPrefs = draftPrefs
+                    MealType.entries.forEach { meal ->
+                        val cleanedTime = finalPrefs.mealTime(meal).trim()
+                        val en = if (meal in visibleMeals) finalPrefs.isMealEnabled(meal) else false
+                        finalPrefs = finalPrefs.withMeal(meal, en, cleanedTime)
+                    }
                     onSave(
-                        prefs.copy(
-                            breakfastEnabled = breakfast,
-                            breakfastTime = breakfastTime.trim(),
-                            snackEnabled = snack,
-                            snackTime = snackTime.trim(),
-                            lunchEnabled = lunch,
-                            lunchTime = lunchTime.trim(),
-                            dinnerEnabled = dinner,
-                            dinnerTime = dinnerTime.trim(),
+                        finalPrefs.copy(
                             waterEnabled = water,
                             waterTimesCsv = cleanedWater.joinToString(","),
                             activityEnabled = activity,

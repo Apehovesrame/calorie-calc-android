@@ -6,6 +6,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
+import ru.zonin.caloriecalc.domain.model.MealType
 import java.util.concurrent.TimeUnit
 
 /**
@@ -20,13 +21,16 @@ class ReminderScheduler(private val context: Context) {
         get() = WorkManager.getInstance(context)
 
     /**
-     * Обновляет все задачи WorkManager в соответствии с [prefs].
+     * Обновляет все задачи WorkManager в соответствии с [prefs] и включёнными приёмами пищи [visibleMeals].
      */
-    fun syncSchedules(prefs: NotificationPreferences) {
+    fun syncSchedules(
+        prefs: NotificationPreferences,
+        visibleMeals: Set<MealType> = MealType.defaultEnabledSet
+    ) {
         ReminderNotificationManager.ensureChannel(context)
 
         scheduleOrCancelDaily(
-            enabled = prefs.breakfastEnabled,
+            enabled = MealType.BREAKFAST in visibleMeals && prefs.breakfastEnabled,
             type = "BREAKFAST",
             timeHhMm = prefs.breakfastTime,
             notifId = 2001,
@@ -34,15 +38,15 @@ class ReminderScheduler(private val context: Context) {
             body = "Запишите утренний приём пищи в CalorieCalc, чтобы отслеживать норму КБЖУ."
         )
         scheduleOrCancelDaily(
-            enabled = prefs.snackEnabled,
-            type = "SNACK",
-            timeHhMm = prefs.snackTime,
-            notifId = 2004,
-            title = "Пора перекусить",
-            body = "Сделайте полезный перекус и отметьте его в приложении."
+            enabled = MealType.SECOND_BREAKFAST in visibleMeals && prefs.secondBreakfastEnabled,
+            type = "SECOND_BREAKFAST",
+            timeHhMm = prefs.secondBreakfastTime,
+            notifId = 2008,
+            title = "Время второго завтрака",
+            body = "Не забудьте отметить второй завтрак в дневнике питания."
         )
         scheduleOrCancelDaily(
-            enabled = prefs.lunchEnabled,
+            enabled = MealType.LUNCH in visibleMeals && prefs.lunchEnabled,
             type = "LUNCH",
             timeHhMm = prefs.lunchTime,
             notifId = 2002,
@@ -50,12 +54,28 @@ class ReminderScheduler(private val context: Context) {
             body = "Не забудьте внести обед в дневник питания и проверить баланс макронутриентов."
         )
         scheduleOrCancelDaily(
-            enabled = prefs.dinnerEnabled,
+            enabled = MealType.AFTERNOON_SNACK in visibleMeals && prefs.afternoonSnackEnabled,
+            type = "AFTERNOON_SNACK",
+            timeHhMm = prefs.afternoonSnackTime,
+            notifId = 2009,
+            title = "Время полдника",
+            body = "Пора на полдник — запишите приём пищи в CalorieCalc."
+        )
+        scheduleOrCancelDaily(
+            enabled = MealType.DINNER in visibleMeals && prefs.dinnerEnabled,
             type = "DINNER",
             timeHhMm = prefs.dinnerTime,
             notifId = 2003,
             title = "Время ужина",
             body = "Подведите итоги дня: запишите ужин и проверьте остаток калорий."
+        )
+        scheduleOrCancelDaily(
+            enabled = MealType.SNACK in visibleMeals && prefs.snackEnabled,
+            type = "SNACK",
+            timeHhMm = prefs.snackTime,
+            notifId = 2004,
+            title = "Пора перекусить",
+            body = "Сделайте полезный перекус и отметьте его в приложении."
         )
         scheduleOrCancelDaily(
             enabled = prefs.activityEnabled,

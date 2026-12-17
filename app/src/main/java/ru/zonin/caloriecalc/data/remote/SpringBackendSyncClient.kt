@@ -486,7 +486,11 @@ class SpringBackendSyncClient(
                     weighInEnabled = prefs.weighInEnabled,
                     weighInDayOfWeek = prefs.weighInDayOfWeek,
                     weighInTime = prefs.weighInTime,
-                    emailDigestEnabled = prefs.emailDigestEnabled
+                    emailDigestEnabled = prefs.emailDigestEnabled,
+                    secondBreakfastEnabled = prefs.secondBreakfastEnabled,
+                    secondBreakfastTime = prefs.secondBreakfastTime,
+                    afternoonSnackEnabled = prefs.afternoonSnackEnabled,
+                    afternoonSnackTime = prefs.afternoonSnackTime
                 )
             )
         }
@@ -817,7 +821,11 @@ class SpringBackendSyncClient(
                     weighInEnabled = n.weighInEnabled,
                     weighInDayOfWeek = n.weighInDayOfWeek.coerceIn(1, 7),
                     weighInTime = n.weighInTime,
-                    emailDigestEnabled = n.emailDigestEnabled
+                    emailDigestEnabled = n.emailDigestEnabled,
+                    secondBreakfastEnabled = n.secondBreakfastEnabled == true,
+                    secondBreakfastTime = n.secondBreakfastTime ?: "10:30",
+                    afternoonSnackEnabled = n.afternoonSnackEnabled == true,
+                    afternoonSnackTime = n.afternoonSnackTime ?: "16:00"
                 )
             )
         }

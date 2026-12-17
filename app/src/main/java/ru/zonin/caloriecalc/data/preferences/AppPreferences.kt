@@ -23,10 +23,14 @@ private val Context.dataStore by preferencesDataStore(name = "calorie_calc_prefs
 data class NotificationPreferences(
     val breakfastEnabled: Boolean = true,
     val breakfastTime: String = "08:00",
+    val secondBreakfastEnabled: Boolean = false,
+    val secondBreakfastTime: String = "10:30",
     val snackEnabled: Boolean = false,
     val snackTime: String = "10:00",
     val lunchEnabled: Boolean = true,
     val lunchTime: String = "12:00",
+    val afternoonSnackEnabled: Boolean = false,
+    val afternoonSnackTime: String = "16:00",
     val dinnerEnabled: Boolean = true,
     val dinnerTime: String = "18:00",
     val waterEnabled: Boolean = true,
@@ -39,6 +43,36 @@ data class NotificationPreferences(
     val weighInTime: String = "07:30",
     val emailDigestEnabled: Boolean = true
 ) {
+    /** Возвращает, включено ли напоминание для конкретного [mealType]. */
+    fun isMealEnabled(mealType: MealType): Boolean = when (mealType) {
+        MealType.BREAKFAST -> breakfastEnabled
+        MealType.SECOND_BREAKFAST -> secondBreakfastEnabled
+        MealType.LUNCH -> lunchEnabled
+        MealType.AFTERNOON_SNACK -> afternoonSnackEnabled
+        MealType.DINNER -> dinnerEnabled
+        MealType.SNACK -> snackEnabled
+    }
+
+    /** Возвращает время напоминания (`HH:mm`) для конкретного [mealType]. */
+    fun mealTime(mealType: MealType): String = when (mealType) {
+        MealType.BREAKFAST -> breakfastTime
+        MealType.SECOND_BREAKFAST -> secondBreakfastTime
+        MealType.LUNCH -> lunchTime
+        MealType.AFTERNOON_SNACK -> afternoonSnackTime
+        MealType.DINNER -> dinnerTime
+        MealType.SNACK -> snackTime
+    }
+
+    /** Возвращает копию настроек с обновлённым напоминанием для [mealType]. */
+    fun withMeal(mealType: MealType, enabled: Boolean, timeHhMm: String): NotificationPreferences = when (mealType) {
+        MealType.BREAKFAST -> copy(breakfastEnabled = enabled, breakfastTime = timeHhMm)
+        MealType.SECOND_BREAKFAST -> copy(secondBreakfastEnabled = enabled, secondBreakfastTime = timeHhMm)
+        MealType.LUNCH -> copy(lunchEnabled = enabled, lunchTime = timeHhMm)
+        MealType.AFTERNOON_SNACK -> copy(afternoonSnackEnabled = enabled, afternoonSnackTime = timeHhMm)
+        MealType.DINNER -> copy(dinnerEnabled = enabled, dinnerTime = timeHhMm)
+        MealType.SNACK -> copy(snackEnabled = enabled, snackTime = timeHhMm)
+    }
+
     /** Разобранный список времён напоминаний о воде (`HH:mm`). */
     val waterTimesList: List<String>
         get() = waterTimesCsv.split(",")
@@ -66,7 +100,7 @@ data class DiarySettings(
     val showFastingTracker: Boolean = true,
     val showStepCounter: Boolean = true,
     val showQuickWeightTracker: Boolean = true,
-    val visibleMeals: Set<MealType> = MealType.entries.toSet()
+    val visibleMeals: Set<MealType> = MealType.defaultEnabledSet
 )
 
 /**
@@ -120,8 +154,12 @@ class AppPreferences(private val context: Context) {
         val SPRING_URL = stringPreferencesKey("spring_base_url")
         val NOTIF_BREAKFAST = booleanPreferencesKey("notif_breakfast")
         val NOTIF_BREAKFAST_TIME = stringPreferencesKey("notif_breakfast_time")
+        val NOTIF_SECOND_BREAKFAST = booleanPreferencesKey("notif_second_breakfast")
+        val NOTIF_SECOND_BREAKFAST_TIME = stringPreferencesKey("notif_second_breakfast_time")
         val NOTIF_LUNCH = booleanPreferencesKey("notif_lunch")
         val NOTIF_LUNCH_TIME = stringPreferencesKey("notif_lunch_time")
+        val NOTIF_AFTERNOON_SNACK = booleanPreferencesKey("notif_afternoon_snack")
+        val NOTIF_AFTERNOON_SNACK_TIME = stringPreferencesKey("notif_afternoon_snack_time")
         val NOTIF_DINNER = booleanPreferencesKey("notif_dinner")
         val NOTIF_DINNER_TIME = stringPreferencesKey("notif_dinner_time")
         val NOTIF_SNACK = booleanPreferencesKey("notif_snack")
@@ -176,10 +214,14 @@ class AppPreferences(private val context: Context) {
             notifications = NotificationPreferences(
                 breakfastEnabled = prefs[Keys.NOTIF_BREAKFAST] ?: true,
                 breakfastTime = prefs[Keys.NOTIF_BREAKFAST_TIME] ?: "08:00",
+                secondBreakfastEnabled = prefs[Keys.NOTIF_SECOND_BREAKFAST] ?: false,
+                secondBreakfastTime = prefs[Keys.NOTIF_SECOND_BREAKFAST_TIME] ?: "10:30",
                 snackEnabled = prefs[Keys.NOTIF_SNACK] ?: false,
                 snackTime = prefs[Keys.NOTIF_SNACK_TIME] ?: "10:00",
                 lunchEnabled = prefs[Keys.NOTIF_LUNCH] ?: true,
                 lunchTime = prefs[Keys.NOTIF_LUNCH_TIME] ?: "12:00",
+                afternoonSnackEnabled = prefs[Keys.NOTIF_AFTERNOON_SNACK] ?: false,
+                afternoonSnackTime = prefs[Keys.NOTIF_AFTERNOON_SNACK_TIME] ?: "16:00",
                 dinnerEnabled = prefs[Keys.NOTIF_DINNER] ?: true,
                 dinnerTime = prefs[Keys.NOTIF_DINNER_TIME] ?: "18:00",
                 waterEnabled = prefs[Keys.NOTIF_WATER] ?: true,
@@ -211,7 +253,7 @@ class AppPreferences(private val context: Context) {
                     .split(",")
                     .mapNotNull { token -> runCatching { MealType.valueOf(token.trim()) }.getOrNull() }
                     .toSet()
-                    .ifEmpty { MealType.entries.toSet() }
+                    .ifEmpty { MealType.defaultEnabledSet }
             ),
             fastingState = FastingState(
                 protocol = prefs[Keys.FASTING_PROTOCOL] ?: "16:8",
@@ -264,8 +306,12 @@ class AppPreferences(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.NOTIF_BREAKFAST] = notif.breakfastEnabled
             prefs[Keys.NOTIF_BREAKFAST_TIME] = notif.breakfastTime
+            prefs[Keys.NOTIF_SECOND_BREAKFAST] = notif.secondBreakfastEnabled
+            prefs[Keys.NOTIF_SECOND_BREAKFAST_TIME] = notif.secondBreakfastTime
             prefs[Keys.NOTIF_LUNCH] = notif.lunchEnabled
             prefs[Keys.NOTIF_LUNCH_TIME] = notif.lunchTime
+            prefs[Keys.NOTIF_AFTERNOON_SNACK] = notif.afternoonSnackEnabled
+            prefs[Keys.NOTIF_AFTERNOON_SNACK_TIME] = notif.afternoonSnackTime
             prefs[Keys.NOTIF_DINNER] = notif.dinnerEnabled
             prefs[Keys.NOTIF_DINNER_TIME] = notif.dinnerTime
             prefs[Keys.NOTIF_SNACK] = notif.snackEnabled

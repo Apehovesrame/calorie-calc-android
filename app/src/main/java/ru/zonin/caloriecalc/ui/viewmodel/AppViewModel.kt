@@ -250,7 +250,21 @@ class AppViewModel(
 
     fun updateDiarySettings(diarySettings: DiarySettings) {
         viewModelScope.launch {
+            val prevSettings = sessionState.value.settings
+            val prevMeals = prevSettings.diarySettings.visibleMeals
             repository.updateDiarySettings(diarySettings)
+            if (prevMeals != diarySettings.visibleMeals) {
+                var updatedNotif = prevSettings.notifications
+                MealType.entries.forEach { meal ->
+                    if (meal !in diarySettings.visibleMeals && updatedNotif.isMealEnabled(meal)) {
+                        updatedNotif = updatedNotif.withMeal(meal, false, updatedNotif.mealTime(meal))
+                    }
+                }
+                if (updatedNotif != prevSettings.notifications) {
+                    repository.updateNotifications(updatedNotif)
+                }
+                reminderScheduler?.syncSchedules(updatedNotif, diarySettings.visibleMeals)
+            }
         }
     }
 
@@ -337,8 +351,15 @@ class AppViewModel(
 
     fun updateNotifications(notifications: NotificationPreferences) {
         viewModelScope.launch {
-            repository.updateNotifications(notifications)
-            reminderScheduler?.syncSchedules(notifications)
+            val visibleMeals = sessionState.value.settings.diarySettings.visibleMeals
+            var sanitized = notifications
+            MealType.entries.forEach { meal ->
+                if (meal !in visibleMeals && sanitized.isMealEnabled(meal)) {
+                    sanitized = sanitized.withMeal(meal, false, sanitized.mealTime(meal))
+                }
+            }
+            repository.updateNotifications(sanitized)
+            reminderScheduler?.syncSchedules(sanitized, visibleMeals)
             statusMessage.value = "Расписание системных уведомлений обновлено"
         }
     }

@@ -439,37 +439,28 @@ fun DiaryScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MealType.entries.take(2).forEach { meal ->
-                        FilledTonalButton(
-                            onClick = {
-                                showQuickAddSheet = false
-                                pickerMeal = meal
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text(meal.displayName)
+                val quickMeals = MealType.entries
+                    .filter { it in diarySettings.visibleMeals }
+                    .ifEmpty { MealType.defaultEnabledSet.toList() }
+                quickMeals.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { meal ->
+                            FilledTonalButton(
+                                onClick = {
+                                    showQuickAddSheet = false
+                                    pickerMeal = meal
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(meal.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MealType.entries.drop(2).forEach { meal ->
-                        FilledTonalButton(
-                            onClick = {
-                                showQuickAddSheet = false
-                                pickerMeal = meal
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text(meal.displayName)
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -1102,7 +1093,9 @@ private fun CompactMealCard(
     val colors = LocalNutritionColors.current
     val mealIcon = when (section.mealType) {
         MealType.BREAKFAST -> Icons.Rounded.BakeryDining
+        MealType.SECOND_BREAKFAST -> Icons.Rounded.LocalCafe
         MealType.LUNCH -> Icons.Rounded.LunchDining
+        MealType.AFTERNOON_SNACK -> Icons.Rounded.LocalCafe
         MealType.DINNER -> Icons.Rounded.DinnerDining
         MealType.SNACK -> Icons.Rounded.LocalCafe
     }

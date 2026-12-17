@@ -386,7 +386,11 @@ data class NotificationPreferencesDto(
     val weighInEnabled: Boolean,
     val weighInDayOfWeek: Int,
     val weighInTime: String,
-    val emailDigestEnabled: Boolean
+    val emailDigestEnabled: Boolean,
+    val secondBreakfastEnabled: Boolean? = false,
+    val secondBreakfastTime: String? = "10:30",
+    val afternoonSnackEnabled: Boolean? = false,
+    val afternoonSnackTime: String? = "16:00"
 )
 
 /**

@@ -500,7 +500,7 @@ internal fun MealDistributionEditorContent(
     onSave: (Set<MealType>, Map<MealType, Int>) -> Unit = { _, _ -> }
 ) {
     var enabledMeals by remember(initialEnabledMeals) {
-        mutableStateOf(initialEnabledMeals.ifEmpty { MealType.entries.toSet() })
+        mutableStateOf(initialEnabledMeals.ifEmpty { MealType.defaultEnabledSet })
     }
     var distribution by remember(initialDistribution) {
         mutableStateOf(
@@ -550,7 +550,7 @@ internal fun MealDistributionEditorContent(
         ) {
             FilledTonalButton(
                 onClick = {
-                    applyState(MealType.entries.toSet(), NutritionCalculator.defaultMealDistribution())
+                    applyState(MealType.defaultEnabledSet, NutritionCalculator.defaultMealDistribution())
                 },
                 shape = RoundedCornerShape(999.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),

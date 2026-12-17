@@ -82,9 +82,15 @@ enum class MealType(
     val defaultPercent: Int
 ) {
     BREAKFAST("Завтрак", 30),
+    SECOND_BREAKFAST("Второй завтрак", 0),
     LUNCH("Обед", 40),
+    AFTERNOON_SNACK("Полдник", 0),
     DINNER("Ужин", 20),
-    SNACK("Перекус", 10)
+    SNACK("Перекус", 10);
+
+    companion object {
+        val defaultEnabledSet: Set<MealType> = setOf(BREAKFAST, LUNCH, DINNER, SNACK)
+    }
 }
 
 /**

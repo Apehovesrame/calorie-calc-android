@@ -183,7 +183,7 @@ class NutritionCalculatorTest {
         assertEquals(100, defaults.values.sum())
 
         val (afterDisable, distAfterDisable) = NutritionCalculator.rebalanceOnMealToggle(
-            enabledMeals = MealType.entries.toSet(),
+            enabledMeals = MealType.defaultEnabledSet,
             toggledMeal = MealType.SNACK,
             enabled = false,
             currentDistribution = defaults
@@ -198,17 +198,36 @@ class NutritionCalculatorTest {
             enabled = true,
             currentDistribution = distAfterDisable
         )
-        assertEquals(MealType.entries.toSet(), afterReenable)
+        assertEquals(MealType.defaultEnabledSet, afterReenable)
         assertEquals(100, distAfterReenable.values.sum())
         assertEquals(30, distAfterReenable[MealType.BREAKFAST])
         assertEquals(40, distAfterReenable[MealType.LUNCH])
         assertEquals(20, distAfterReenable[MealType.DINNER])
         assertEquals(10, distAfterReenable[MealType.SNACK])
 
+        // Подключаем 5-й и 6-й приёмы пищи — сумма остаётся 100%
+        val (fiveMeals, distFive) = NutritionCalculator.rebalanceOnMealToggle(
+            enabledMeals = afterReenable,
+            toggledMeal = MealType.SECOND_BREAKFAST,
+            enabled = true,
+            currentDistribution = distAfterReenable
+        )
+        assertEquals(5, fiveMeals.size)
+        assertEquals(100, distFive.values.sum())
+
+        val (sixMeals, distSix) = NutritionCalculator.rebalanceOnMealToggle(
+            enabledMeals = fiveMeals,
+            toggledMeal = MealType.AFTERNOON_SNACK,
+            enabled = true,
+            currentDistribution = distFive
+        )
+        assertEquals(6, sixMeals.size)
+        assertEquals(100, distSix.values.sum())
+
         val (_, distManual) = NutritionCalculator.rebalanceOnMealPercentEdit(
             editedMeal = MealType.BREAKFAST,
             newPercent = 50,
-            enabledMeals = MealType.entries.toSet(),
+            enabledMeals = MealType.defaultEnabledSet,
             currentDistribution = defaults
         )
         assertEquals(50, distManual[MealType.BREAKFAST])

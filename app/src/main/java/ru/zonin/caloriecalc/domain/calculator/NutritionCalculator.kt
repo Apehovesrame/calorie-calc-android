@@ -373,21 +373,24 @@ object NutritionCalculator {
             val sole = nextEnabled.first()
             return nextEnabled to MealType.entries.associateWith { if (it == sole) 100 else 0 }
         }
+        val seedWeight: (MealType) -> Double = { meal ->
+            if (meal.defaultPercent > 0) meal.defaultPercent.toDouble() else 15.0
+        }
         if (!enabled) {
             val weights = nextEnabled.associateWith { meal ->
-                (currentDistribution[meal] ?: 0).takeIf { it > 0 }?.toDouble() ?: meal.defaultPercent.toDouble()
+                (currentDistribution[meal] ?: 0).takeIf { it > 0 }?.toDouble() ?: seedWeight(meal)
             }
             val scaled = allocateRoundedPercentages(weights, 100)
             val result = MealType.entries.associateWith { if (it in nextEnabled) (scaled[it] ?: 0) else 0 }
             return nextEnabled to result
         }
-        val totalDef = nextEnabled.sumOf { it.defaultPercent }.coerceAtLeast(1)
-        val desiredNew = ((toggledMeal.defaultPercent.toDouble() / totalDef) * 100.0)
+        val totalDef = nextEnabled.sumOf { seedWeight(it) }.coerceAtLeast(1.0)
+        val desiredNew = ((seedWeight(toggledMeal) / totalDef) * 100.0)
             .roundToInt()
             .coerceIn(5, 95)
         val oldActive = enabledMeals - toggledMeal
         val oldWeights = oldActive.associateWith { meal ->
-            (currentDistribution[meal] ?: 0).takeIf { it > 0 }?.toDouble() ?: meal.defaultPercent.toDouble()
+            (currentDistribution[meal] ?: 0).takeIf { it > 0 }?.toDouble() ?: seedWeight(meal)
         }
         val scaledOld = allocateRoundedPercentages(oldWeights, 100 - desiredNew)
         val result = MealType.entries.associateWith { meal ->
@@ -419,7 +422,8 @@ object NutritionCalculator {
         }
         val clamped = newPercent.coerceIn(1, (100 - peers.size).coerceAtLeast(1))
         val peerWeights = peers.associateWith { meal ->
-            (currentDistribution[meal] ?: 0).takeIf { it > 0 }?.toDouble() ?: meal.defaultPercent.toDouble()
+            (currentDistribution[meal] ?: 0).takeIf { it > 0 }?.toDouble()
+                ?: (if (meal.defaultPercent > 0) meal.defaultPercent.toDouble() else 15.0)
         }
         val scaledPeers = allocateRoundedPercentages(peerWeights, 100 - clamped)
         val result = MealType.entries.associateWith { meal ->
