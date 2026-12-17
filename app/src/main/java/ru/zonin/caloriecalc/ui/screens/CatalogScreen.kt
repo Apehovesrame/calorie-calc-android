@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -33,6 +34,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -136,17 +138,20 @@ fun CatalogScreen(
     val allLocalPool = catalogState.allProducts.ifEmpty { catalogState.products }
     LaunchedEffect(catalogState.productQuery, activeSegment, onSearchExternalFood) {
         val q = catalogState.productQuery.trim()
-        if (onSearchExternalFood != null && activeSegment == 0 && q.length >= 3 && !q.all(Char::isDigit)) {
-            delay(500)
+        if (onSearchExternalFood != null && activeSegment == 0 && q.length >= 2 && !q.all(Char::isDigit)) {
+            delay(400)
             externalSearching = true
             externalError = null
             onSearchExternalFood(q)
                 .onSuccess { list ->
                     externalResults = filterUnimportedExternalProducts(list, allLocalPool)
                 }
-                .onFailure { err ->
-                    externalError = err.localizedMessage ?: "Ошибка поиска Open Food Facts"
+                .onFailure {
+                    externalResults = emptyList()
                 }
+            externalSearching = false
+        } else {
+            externalResults = emptyList()
             externalSearching = false
         }
     }
@@ -308,30 +313,23 @@ fun CatalogScreen(
                     }
 
                     if (onSearchExternalFood != null && catalogState.productQuery.trim().length >= 2) {
-                        item(key = "catalog_off_search_trigger") {
-                            OpenFoodFactsSearchTrigger(
-                                query = catalogState.productQuery.trim(),
-                                isSearching = externalSearching,
-                                errorText = externalError,
-                                onSearchClick = {
-                                    coroutineScope.launch {
-                                        externalSearching = true
-                                        externalError = null
-                                        onSearchExternalFood(catalogState.productQuery.trim())
-                                            .onSuccess { list ->
-                                                val filteredExt = filterUnimportedExternalProducts(list, allLocalPool)
-                                                externalResults = filteredExt
-                                                if (filteredExt.isEmpty()) {
-                                                    externalError = "В Open Food Facts новых вариантов по «${catalogState.productQuery.trim()}» не найдено"
-                                                }
-                                            }
-                                            .onFailure { err ->
-                                                externalError = err.localizedMessage ?: "Ошибка поиска Open Food Facts"
-                                            }
-                                        externalSearching = false
-                                    }
+                        if (externalSearching) {
+                            item(key = "catalog_off_loading") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Text(
+                                        text = "Ищем дополнительные варианты...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                            )
+                            }
                         }
                         items(externalResults, key = { "cat_ext_${it.barcode}_${it.name}" }) { ext ->
                             val itemKey = "${ext.barcode}_${ext.name}"
@@ -488,6 +486,8 @@ fun CatalogScreen(
             favoriteProductIds = catalogState.favoriteProductIds,
             recentProductIds = catalogState.recentProductIds,
             onToggleFavoriteProduct = onToggleFavoriteProduct,
+            onSearchExternalFood = onSearchExternalFood,
+            onImportExternalFood = onImportExternalFood,
             onUpdateMeta = onUpdateBuilderMeta,
             onAddOrUpdateIngredient = onAddOrUpdateBuilderIngredient,
             onRemoveIngredient = onRemoveBuilderIngredient,
@@ -674,6 +674,8 @@ fun RecipeBuilderDialog(
     favoriteProductIds: Set<Long> = emptySet(),
     recentProductIds: List<Long> = emptyList(),
     onToggleFavoriteProduct: (Long) -> Unit = {},
+    onSearchExternalFood: (suspend (String) -> Result<List<OpenFoodFactsProduct>>)? = null,
+    onImportExternalFood: (suspend (OpenFoodFactsProduct) -> Result<ProductEntity>)? = null,
     onUpdateMeta: (String?, String?, Long?, Int?, Int?) -> Unit,
     onAddOrUpdateIngredient: (ProductEntity, Double) -> Unit,
     onRemoveIngredient: (Long) -> Unit,
@@ -681,13 +683,36 @@ fun RecipeBuilderDialog(
     onDismiss: () -> Unit
 ) {
     val colors = LocalNutritionColors.current
+    val builderScope = rememberCoroutineScope()
     var showIngredientPicker by remember { mutableStateOf(false) }
     var ingredientSearch by rememberSaveable { mutableStateOf("") }
-    var ingPickerTab by remember { mutableIntStateOf(if (recentProductIds.isNotEmpty()) 0 else 2) }
+    var ingPickerTab by remember { mutableIntStateOf(if (recentProductIds.isNotEmpty()) 0 else if (favoriteProductIds.isNotEmpty()) 1 else 0) }
+    var ingExtResults by remember { mutableStateOf<List<OpenFoodFactsProduct>>(emptyList()) }
+    var ingExtSearching by remember { mutableStateOf(false) }
+    var ingExtImportingKey by remember { mutableStateOf<String?>(null) }
     var kbjuPreviewMode by rememberSaveable { mutableIntStateOf(0) }
     var pickedProductForWeight by remember { mutableStateOf<ProductEntity?>(null) }
     var ingredientWeightText by rememberSaveable { mutableStateOf("100") }
     var weightError by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(ingredientSearch, showIngredientPicker, onSearchExternalFood) {
+        val q = ingredientSearch.trim()
+        if (showIngredientPicker && onSearchExternalFood != null && q.length >= 2 && !q.all(Char::isDigit)) {
+            delay(400)
+            ingExtSearching = true
+            onSearchExternalFood(q)
+                .onSuccess { list ->
+                    ingExtResults = filterUnimportedExternalProducts(list, allProducts)
+                }
+                .onFailure {
+                    ingExtResults = emptyList()
+                }
+            ingExtSearching = false
+        } else {
+            ingExtResults = emptyList()
+            ingExtSearching = false
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -859,18 +884,15 @@ fun RecipeBuilderDialog(
         }
         val matches = remember(allProducts, recentPool, favPool, ingPickerTab, ingredientSearch) {
             if (ingredientSearch.isNotBlank()) {
-                val base = if (ingPickerTab == 1) favPool else allProducts
-                val filtered = base.filter { it.product.name.contains(ingredientSearch, ignoreCase = true) }
-                if (ingPickerTab == 1 && filtered.isEmpty()) {
-                    allProducts.filter { it.product.name.contains(ingredientSearch, ignoreCase = true) }
-                } else {
-                    filtered
+                val q = ingredientSearch.trim()
+                allProducts.filter {
+                    it.product.name.contains(q, ignoreCase = true) ||
+                        (it.product.barcode?.contains(q, ignoreCase = true) == true)
                 }
             } else {
                 when (ingPickerTab) {
-                    0 -> recentPool
                     1 -> favPool
-                    else -> allProducts
+                    else -> recentPool
                 }
             }
         }
@@ -905,21 +927,14 @@ fun RecipeBuilderDialog(
                                 label = { Text("Избранное (${favPool.size})") }
                             )
                         }
-                        item {
-                            FilterChip(
-                                selected = ingPickerTab == 2,
-                                onClick = { ingPickerTab = 2 },
-                                label = { Text("Справочник") }
-                            )
-                        }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    if (matches.isEmpty()) {
+                    if (matches.isEmpty() && ingExtResults.isEmpty() && !ingExtSearching) {
                         Text(
-                            text = when (ingPickerTab) {
-                                0 -> "Недавних продуктов пока нет — выберите «Справочник» или введите название в поиск."
-                                1 -> "Нет избранных продуктов. Отметьте сердечком нужные продукты."
-                                else -> "Ничего не найдено."
+                            text = when {
+                                ingredientSearch.isNotBlank() -> "По запросу «${ingredientSearch.trim()}» ничего не найдено."
+                                ingPickerTab == 1 -> "Нет избранных продуктов. Отметьте сердечком нужные или введите название в поиск."
+                                else -> "Недавних продуктов пока нет — введите название ингредиента в поиске выше."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -964,6 +979,46 @@ fun RecipeBuilderDialog(
                                     }
                                 }
                             }
+                            if (ingExtSearching) {
+                                item(key = "ing_off_loading") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Text(
+                                            text = "Ищем дополнительные варианты...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                            items(ingExtResults, key = { "ing_ext_${it.barcode}_${it.name}" }) { ext ->
+                                val key = "${ext.barcode}_${ext.name}"
+                                ExternalOpenFoodFactsCard(
+                                    item = ext,
+                                    importing = ingExtImportingKey == key,
+                                    onImportClick = {
+                                        if (onImportExternalFood != null) {
+                                            builderScope.launch {
+                                                ingExtImportingKey = key
+                                                onImportExternalFood(ext).onSuccess { saved ->
+                                                    ingExtResults = emptyList()
+                                                    pickedProductForWeight = saved
+                                                    ingredientWeightText = saved.defaultServingG.toString()
+                                                    weightError = null
+                                                    showIngredientPicker = false
+                                                }
+                                                ingExtImportingKey = null
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -974,23 +1029,31 @@ fun RecipeBuilderDialog(
     }
 
     pickedProductForWeight?.let { product ->
+        val previewGrams = ingredientWeightText.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val previewKcal = ((product.caloriesPer100g * previewGrams) / 100.0).roundToInt()
         AlertDialog(
             onDismissRequest = { pickedProductForWeight = null },
             title = { Text(product.name) },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(
                         value = ingredientWeightText,
                         onValueChange = {
                             ingredientWeightText = it
                             weightError = null
                         },
-                        label = { Text("Масса в рецепте (г)") },
+                        label = { Text("Граммовка в рецепте") },
+                        suffix = { Text("г") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("builder_ingredient_grams_input")
+                    )
+                    Text(
+                        text = "${previewGrams.roundToInt()} г ≈ $previewKcal ккал (${product.caloriesPer100g.roundToInt()} ккал / 100 г)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (weightError != null) {
                         Text(weightError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)

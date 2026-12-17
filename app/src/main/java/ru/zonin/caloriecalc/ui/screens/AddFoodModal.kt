@@ -134,16 +134,16 @@ fun AddFoodToMealSheet(
 
     LaunchedEffect(searchQuery, selectedTab, onSearchExternalFood) {
         val q = searchQuery.trim()
-        if (onSearchExternalFood != null && selectedTab == 0 && q.length >= 3 && !q.all(Char::isDigit)) {
-            delay(450)
+        if (onSearchExternalFood != null && selectedTab == 0 && q.length >= 2 && !q.all(Char::isDigit)) {
+            delay(400)
             externalSearching = true
             externalError = null
             onSearchExternalFood(q)
                 .onSuccess { list ->
                     externalResults = filterUnimportedExternalProducts(list, products)
                 }
-                .onFailure { err ->
-                    externalError = err.localizedMessage ?: "Ошибка поиска Open Food Facts"
+                .onFailure {
+                    externalResults = emptyList()
                 }
             externalSearching = false
         }
@@ -400,30 +400,23 @@ fun AddFoodToMealSheet(
                         }
 
                         if (onSearchExternalFood != null && searchQuery.trim().length >= 2) {
-                            item(key = "off_search_trigger") {
-                                OpenFoodFactsSearchTrigger(
-                                    query = searchQuery.trim(),
-                                    isSearching = externalSearching,
-                                    errorText = externalError,
-                                    onSearchClick = {
-                                        coroutineScope.launch {
-                                            externalSearching = true
-                                            externalError = null
-                                            onSearchExternalFood(searchQuery.trim())
-                                                .onSuccess { list ->
-                                                    val filteredExt = filterUnimportedExternalProducts(list, products)
-                                                    externalResults = filteredExt
-                                                    if (filteredExt.isEmpty()) {
-                                                        externalError = "В Open Food Facts новых вариантов по «${searchQuery.trim()}» не найдено"
-                                                    }
-                                                }
-                                                .onFailure { err ->
-                                                    externalError = err.localizedMessage ?: "Ошибка поиска Open Food Facts"
-                                                }
-                                            externalSearching = false
-                                        }
+                            if (externalSearching) {
+                                item(key = "off_search_loading") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Text(
+                                            text = "Ищем дополнительные варианты...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                )
+                                }
                             }
                             items(externalResults, key = { "ext_${it.barcode}_${it.name}" }) { ext ->
                                 val itemKey = "${ext.barcode}_${ext.name}"

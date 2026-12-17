@@ -444,6 +444,13 @@ class SpringBackendSyncClient(
         }
     }
 
+    suspend fun pushDeleteDailyNote(dateIso: String) {
+        val (api, bearer) = activeContext() ?: return
+        runCatching {
+            api.deleteDailyNote(bearer, dateIso)
+        }
+    }
+
     suspend fun pushAddWater(dateIso: String, amountMl: Int) {
         val (api, bearer) = activeContext() ?: return
         runCatching {

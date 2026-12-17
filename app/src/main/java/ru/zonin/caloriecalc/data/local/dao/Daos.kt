@@ -368,6 +368,9 @@ interface HealthTrackingDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDailyNote(note: DailyNoteEntity): Long
+
+    @Query("DELETE FROM daily_notes WHERE user_id = :userId AND date_iso = :dateIso")
+    suspend fun deleteDailyNoteForDate(userId: Long, dateIso: String)
 }
 
 /**

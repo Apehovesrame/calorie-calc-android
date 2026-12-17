@@ -603,6 +603,12 @@ interface SpringCalorieApi {
         @Body request: UpsertDailyNoteRequestDto
     ): Response<DailyNoteDto>
 
+    @DELETE("api/tracking/notes")
+    suspend fun deleteDailyNote(
+        @Header("Authorization") bearerToken: String,
+        @Query("date") dateIso: String
+    ): Response<Unit>
+
     @GET("api/tracking/fasting")
     suspend fun getFastingState(
         @Header("Authorization") bearerToken: String

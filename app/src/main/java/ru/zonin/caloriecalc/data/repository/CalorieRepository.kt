@@ -1098,6 +1098,11 @@ class CalorieRepository(
         springSync.pushDailyNote(entity)
     }
 
+    suspend fun deleteDailyNote(userId: Long, dateIso: String) {
+        trackingDao.deleteDailyNoteForDate(userId, dateIso)
+        springSync.pushDeleteDailyNote(dateIso)
+    }
+
     // --- Отчёты PDF/CSV/Excel и e-mail уведомления ---
 
     suspend fun generateLocalReport(

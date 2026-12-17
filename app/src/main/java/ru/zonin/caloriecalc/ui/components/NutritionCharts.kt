@@ -59,14 +59,30 @@ fun CalorieArcGauge(
 ) {
     val nutritionColors = LocalNutritionColors.current
     val safeTarget = targetKcal.coerceAtLeast(1)
-    val ratio = (consumedKcal.toFloat() / safeTarget.toFloat()).coerceIn(0f, 1.25f)
-    val animatedSweep by animateFloatAsState(
-        targetValue = (ratio.coerceAtMost(1f)) * 240f,
+    val rawRatio = (consumedKcal.toFloat() / safeTarget.toFloat()).coerceAtLeast(0f)
+    val baseRatio = rawRatio.coerceIn(0f, 1f)
+    val overflowRatio = (rawRatio - 1f).coerceIn(0f, 1f)
+
+    val animatedBaseSweep by animateFloatAsState(
+        targetValue = baseRatio * 360f,
         animationSpec = tween(durationMillis = 600),
         label = "calorie_arc"
     )
+    val animatedOverflowSweep by animateFloatAsState(
+        targetValue = overflowRatio * 360f,
+        animationSpec = tween(durationMillis = 600),
+        label = "calorie_arc_overflow"
+    )
+
+    val warningColor = Color(0xFFF59E0B)
+    val overflowColor = Color(0xFFF43F5E)
+    val nearLimit = rawRatio in 0.90f..1.0f
     val overLimit = consumedKcal > safeTarget
-    val arcColor = if (overLimit) nutritionColors.danger else nutritionColors.calories
+    val baseArcColor = when {
+        overLimit -> nutritionColors.calories
+        nearLimit -> warningColor
+        else -> nutritionColors.calories
+    }
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val remaining = safeTarget - consumedKcal
 
@@ -75,27 +91,40 @@ fun CalorieArcGauge(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(156.dp)) {
-            val stroke = 14.dp.toPx()
+            val stroke = 13.dp.toPx()
             val inset = stroke / 2f
             val arcSize = Size(size.width - stroke, size.height - stroke)
             drawArc(
                 color = trackColor,
-                startAngle = 150f,
-                sweepAngle = 240f,
+                startAngle = -90f,
+                sweepAngle = 360f,
                 useCenter = false,
                 topLeft = Offset(inset, inset),
                 size = arcSize,
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
-            drawArc(
-                color = arcColor,
-                startAngle = 150f,
-                sweepAngle = animatedSweep,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
+            if (animatedBaseSweep > 0.5f) {
+                drawArc(
+                    color = baseArcColor,
+                    startAngle = -90f,
+                    sweepAngle = animatedBaseSweep,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+            if (animatedOverflowSweep > 0.5f) {
+                drawArc(
+                    color = overflowColor,
+                    startAngle = -90f,
+                    sweepAngle = animatedOverflowSweep,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -110,9 +139,18 @@ fun CalorieArcGauge(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = if (remaining >= 0) "Осталось $remaining" else "Превышение ${-remaining}",
+                text = when {
+                    remaining < 0 -> "Избыток +${-remaining}"
+                    nearLimit && remaining > 0 -> "Осталось $remaining"
+                    remaining == 0 -> "Норма"
+                    else -> "Осталось $remaining"
+                },
                 style = MaterialTheme.typography.labelMedium,
-                color = if (remaining >= 0) nutritionColors.positive else nutritionColors.danger,
+                color = when {
+                    remaining < 0 -> overflowColor
+                    nearLimit -> warningColor
+                    else -> nutritionColors.positive
+                },
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -120,7 +158,7 @@ fun CalorieArcGauge(
 }
 
 /**
- * Компактная полоса прогресса макронутриента (Белки / Жиры / Углеводы).
+ * Компактная полоса прогресса макронутриента (Белки / Жиры / Углеводы) с подсветкой избытка.
  */
 @Composable
 fun MacroProgressBar(
@@ -131,11 +169,18 @@ fun MacroProgressBar(
     modifier: Modifier = Modifier
 ) {
     val safeTarget = targetG.coerceAtLeast(1)
+    val rawRatio = (consumedG.toFloat() / safeTarget.toFloat()).coerceAtLeast(0f)
     val fraction by animateFloatAsState(
-        targetValue = (consumedG.toFloat() / safeTarget.toFloat()).coerceIn(0f, 1f),
+        targetValue = rawRatio.coerceIn(0f, 1f),
         animationSpec = tween(500),
         label = "macro_$label"
     )
+    val overflowFraction by animateFloatAsState(
+        targetValue = (rawRatio - 1f).coerceIn(0f, 1f),
+        animationSpec = tween(500),
+        label = "macro_overflow_$label"
+    )
+    val overflowColor = Color(0xFFF43F5E)
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -150,7 +195,7 @@ fun MacroProgressBar(
                 text = "${consumedG.roundToInt()}/$safeTarget г",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (rawRatio > 1f) overflowColor else MaterialTheme.colorScheme.onSurface
             )
         }
         Spacer(modifier = Modifier.height(4.dp))
@@ -168,6 +213,15 @@ fun MacroProgressBar(
                     .clip(RoundedCornerShape(4.dp))
                     .background(barColor)
             )
+            if (overflowFraction > 0.005f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(overflowFraction)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(overflowColor)
+                )
+            }
         }
     }
 }

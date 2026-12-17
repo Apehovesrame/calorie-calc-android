@@ -444,6 +444,15 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
         }
     }
 
+    fun deleteDailyNote() {
+        val userId = currentUserState.value?.id ?: return
+        val dateIso = selectedDateFlow.value.toString()
+        viewModelScope.launch {
+            repository.deleteDailyNote(userId, dateIso)
+            feedbackFlow.value = "Заметка удалена"
+        }
+    }
+
     fun addWater(amountMl: Int) {
         val userId = currentUserState.value?.id ?: return
         val dateIso = selectedDateFlow.value.toString()

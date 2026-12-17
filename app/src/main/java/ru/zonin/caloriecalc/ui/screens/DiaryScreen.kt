@@ -147,6 +147,7 @@ fun DiaryScreen(
     onAddActivity: (WorkoutType, String?, Int, WorkoutIntensity, Double?) -> Unit = { _, _, _, _, _ -> },
     onDeleteActivity: (Long) -> Unit = {},
     onSaveDailyNote: (Double?, Int?, String?, String) -> Unit = { _, _, _, _ -> },
+    onDeleteDailyNote: () -> Unit = {},
     onUpdateEntryWeight: (DiaryEntryEntity, Double) -> Unit,
     onDeleteEntry: (Long) -> Unit,
     onAddWater: (Int) -> Unit,
@@ -567,6 +568,10 @@ fun DiaryScreen(
             dateLabel = dateLabel,
             onSave = { sleep, energy, mood, text ->
                 onSaveDailyNote(sleep, energy, mood, text)
+                showDailyNoteDialog = false
+            },
+            onDelete = {
+                onDeleteDailyNote()
                 showDailyNoteDialog = false
             },
             onDismiss = { showDailyNoteDialog = false }

@@ -479,6 +479,7 @@ fun DailyNoteDialog(
     initialNote: DailyNoteEntity?,
     dateLabel: String = "",
     onSave: (Double?, Int?, String?, String) -> Unit,
+    onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val isEditingExisting = initialNote != null && (!initialNote.mood.isNullOrBlank() || initialNote.noteText.isNotBlank())
@@ -628,6 +629,26 @@ fun DailyNoteDialog(
                 contentPadding = PaddingValues(vertical = 14.dp)
             ) {
                 Text(if (isEditingExisting) "Сохранить изменения" else "Сохранить", style = MaterialTheme.typography.titleMedium)
+            }
+
+            if (isEditingExisting && onDelete != null) {
+                OutlinedButton(
+                    onClick = onDelete,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("daily_note_delete_btn"),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Удалить заметку", color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }
