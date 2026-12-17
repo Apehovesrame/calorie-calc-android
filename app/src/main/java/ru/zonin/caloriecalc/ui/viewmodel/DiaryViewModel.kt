@@ -438,8 +438,9 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
     fun saveDailyNote(sleepHours: Double?, energyLevel: Int?, mood: String?, noteText: String) {
         val userId = currentUserState.value?.id ?: return
         val dateIso = selectedDateFlow.value.toString()
+        val resolvedSleep = sleepHours ?: uiState.value.dailyNote?.sleepHours
         viewModelScope.launch {
-            repository.upsertDailyNote(userId, dateIso, sleepHours, energyLevel, mood, noteText)
+            repository.upsertDailyNote(userId, dateIso, resolvedSleep, energyLevel, mood, noteText)
             feedbackFlow.value = "Заметка за день сохранена"
         }
     }
@@ -447,9 +448,35 @@ class DiaryViewModel(private val repository: CalorieRepository) : ViewModel() {
     fun deleteDailyNote() {
         val userId = currentUserState.value?.id ?: return
         val dateIso = selectedDateFlow.value.toString()
+        val existingSleep = uiState.value.dailyNote?.sleepHours
         viewModelScope.launch {
-            repository.deleteDailyNote(userId, dateIso)
+            if (existingSleep != null) {
+                repository.upsertDailyNote(userId, dateIso, existingSleep, null, null, "")
+            } else {
+                repository.deleteDailyNote(userId, dateIso)
+            }
             feedbackFlow.value = "Заметка удалена"
+        }
+    }
+
+    fun saveSleep(sleepHours: Double?) {
+        val userId = currentUserState.value?.id ?: return
+        val dateIso = selectedDateFlow.value.toString()
+        val cur = uiState.value.dailyNote
+        viewModelScope.launch {
+            if (sleepHours == null && cur != null && cur.mood.isNullOrBlank() && cur.energyLevel == null && cur.noteText.isBlank()) {
+                repository.deleteDailyNote(userId, dateIso)
+            } else {
+                repository.upsertDailyNote(
+                    userId = userId,
+                    dateIso = dateIso,
+                    sleepHours = sleepHours,
+                    energyLevel = cur?.energyLevel,
+                    mood = cur?.mood,
+                    noteText = cur?.noteText.orEmpty()
+                )
+            }
+            feedbackFlow.value = if (sleepHours != null) "Данные о сне сохранены" else "Запись сна сброшена"
         }
     }
 

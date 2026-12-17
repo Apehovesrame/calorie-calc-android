@@ -294,6 +294,7 @@ fun CalorieCalcApp(
                                         diaryViewModel.saveDailyNote(sleep, energy, mood, text)
                                     },
                                     onDeleteDailyNote = { diaryViewModel.deleteDailyNote() },
+                                    onSaveSleep = { hours -> diaryViewModel.saveSleep(hours) },
                                     onUpdateEntryWeight = { entry, grams ->
                                         diaryViewModel.updateEntryWeight(entry, grams)
                                     },

@@ -58,6 +58,10 @@ data class DiarySettings(
     val showWeekStrip: Boolean = true,
     val showWaterTracker: Boolean = true,
     val showActivityTracker: Boolean = true,
+    val showActivityKcalRow: Boolean = true,
+    val showSleepTracker: Boolean = true,
+    val activityGoalKcal: Int = 600,
+    val sleepGoalMinutes: Int = 480,
     val showDailyNote: Boolean = true,
     val showFastingTracker: Boolean = true,
     val showStepCounter: Boolean = true,
@@ -139,6 +143,10 @@ class AppPreferences(private val context: Context) {
         val DIARY_SHOW_WEEK_STRIP = booleanPreferencesKey("diary_show_week_strip")
         val DIARY_SHOW_WATER = booleanPreferencesKey("diary_show_water")
         val DIARY_SHOW_ACTIVITY = booleanPreferencesKey("diary_show_activity")
+        val DIARY_SHOW_ACTIVITY_ROW = booleanPreferencesKey("diary_show_activity_row")
+        val DIARY_SHOW_SLEEP = booleanPreferencesKey("diary_show_sleep")
+        val ACTIVITY_GOAL_KCAL = intPreferencesKey("activity_goal_kcal")
+        val SLEEP_GOAL_MINUTES = intPreferencesKey("sleep_goal_minutes")
         val DIARY_SHOW_NOTE = booleanPreferencesKey("diary_show_note")
         val DIARY_SHOW_FASTING = booleanPreferencesKey("diary_show_fasting")
         val DIARY_SHOW_STEPS = booleanPreferencesKey("diary_show_steps")
@@ -191,6 +199,10 @@ class AppPreferences(private val context: Context) {
                 showWeekStrip = prefs[Keys.DIARY_SHOW_WEEK_STRIP] ?: true,
                 showWaterTracker = prefs[Keys.DIARY_SHOW_WATER] ?: true,
                 showActivityTracker = prefs[Keys.DIARY_SHOW_ACTIVITY] ?: true,
+                showActivityKcalRow = prefs[Keys.DIARY_SHOW_ACTIVITY_ROW] ?: true,
+                showSleepTracker = prefs[Keys.DIARY_SHOW_SLEEP] ?: true,
+                activityGoalKcal = (prefs[Keys.ACTIVITY_GOAL_KCAL] ?: 600).coerceIn(50, 5000),
+                sleepGoalMinutes = (prefs[Keys.SLEEP_GOAL_MINUTES] ?: 480).coerceIn(60, 960),
                 showDailyNote = prefs[Keys.DIARY_SHOW_NOTE] ?: true,
                 showFastingTracker = prefs[Keys.DIARY_SHOW_FASTING] ?: true,
                 showStepCounter = prefs[Keys.DIARY_SHOW_STEPS] ?: true,
@@ -299,6 +311,10 @@ class AppPreferences(private val context: Context) {
             prefs[Keys.DIARY_SHOW_WEEK_STRIP] = diarySettings.showWeekStrip
             prefs[Keys.DIARY_SHOW_WATER] = diarySettings.showWaterTracker
             prefs[Keys.DIARY_SHOW_ACTIVITY] = diarySettings.showActivityTracker
+            prefs[Keys.DIARY_SHOW_ACTIVITY_ROW] = diarySettings.showActivityKcalRow
+            prefs[Keys.DIARY_SHOW_SLEEP] = diarySettings.showSleepTracker
+            prefs[Keys.ACTIVITY_GOAL_KCAL] = diarySettings.activityGoalKcal.coerceIn(50, 5000)
+            prefs[Keys.SLEEP_GOAL_MINUTES] = diarySettings.sleepGoalMinutes.coerceIn(60, 960)
             prefs[Keys.DIARY_SHOW_NOTE] = diarySettings.showDailyNote
             prefs[Keys.DIARY_SHOW_FASTING] = diarySettings.showFastingTracker
             prefs[Keys.DIARY_SHOW_STEPS] = diarySettings.showStepCounter

@@ -149,14 +149,19 @@ class CalorieCalcUiTest {
         }
         composeRule.onNodeWithTag("meal_detail_close_btn").performClick()
 
-        // Прокручиваем до конца ленты, чтобы кнопки активности и заметок не перекрывались FAB
+        // Прокручиваем до конца ленты, открываем строку «Активность» и добавляем тренировку
         composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_add_activity_btn"))
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_activity_row"))
+        composeRule.onNodeWithTag("diary_activity_row").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("diary_add_activity_btn").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("diary_add_activity_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("activity_save_btn").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("activity_save_btn").performClick()
+        composeRule.onNodeWithText("Закрыть").performClick()
 
         // Записываем заметку о самочувствии
         composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
@@ -169,7 +174,7 @@ class CalorieCalcUiTest {
         composeRule.onNodeWithTag("daily_note_text_input").performScrollTo().performTextInput("Good mood")
         composeRule.onNodeWithTag("daily_note_save_btn").performScrollTo().performClick()
 
-        // Проверяем таймер интервального голодания и карточку шагомера
+        // Проверяем таймер интервального голодания, шаги и сон в карточке «Активность»
         composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
         composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("fasting_toggle_btn"))
         composeRule.onNodeWithTag("fasting_toggle_btn").performClick()
@@ -179,6 +184,8 @@ class CalorieCalcUiTest {
         composeRule.onNodeWithTag("fasting_toggle_btn").performClick()
         composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_steps_card"))
         composeRule.onNodeWithTag("diary_steps_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_sleep_row"))
+        composeRule.onNodeWithTag("diary_sleep_row").assertIsDisplayed()
 
         // Переходим в каталог и тестируем поиск по штрихкоду + обычный поиск + конструктор рецептов
         composeRule.onNodeWithTag("nav_catalog").performClick()

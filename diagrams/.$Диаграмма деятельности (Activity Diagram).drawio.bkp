@@ -1,0 +1,164 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.3.0 Chrome/140.0.7339.249 Electron/38.7.2 Safari/537.36" version="29.3.0" pages="1">
+  <diagram id="act_caloriecalc" name="Activity Diagram - Добавление еды в дневник">
+    <mxGraphModel dx="1420" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1120" pageHeight="1040" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="lane_art" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=32;fontSize=14;fontStyle=1;centerWordWrap=1;" value="Вх/вых. артефакты" vertex="1">
+          <mxGeometry x="40" y="40" width="230" height="940" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_steps" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=32;fontSize=14;fontStyle=1;centerWordWrap=1;" value="Шаги процесса" vertex="1">
+          <mxGeometry x="270" y="40" width="360" height="940" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_actors" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=32;fontSize=14;fontStyle=1;centerWordWrap=1;" value="Участники" vertex="1">
+          <mxGeometry x="630" y="40" width="170" height="940" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_rules" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=32;fontSize=14;fontStyle=1;centerWordWrap=1;" value="Правила" vertex="1">
+          <mxGeometry x="800" y="40" width="270" height="940" as="geometry" />
+        </mxCell>
+        <mxCell id="art_query" parent="lane_art" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" value=":Запрос / штрихкод&lt;br&gt;[название или код EAN]" vertex="1">
+          <mxGeometry x="25" y="115" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="art_error" parent="lane_art" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" value=":Сообщение об ошибке&lt;br&gt;[не найдено / масса неверна]" vertex="1">
+          <mxGeometry x="25" y="345" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="art_portion" parent="lane_art" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" value=":Параметры порции&lt;br&gt;[приём пищи, вес в г]" vertex="1">
+          <mxGeometry x="25" y="455" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="art_entry" parent="lane_art" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" value=":Запись diary_entries&lt;br&gt;[КБЖУ и клетчатка]" vertex="1">
+          <mxGeometry x="25" y="680" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="art_summary" parent="lane_art" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" value=":Сводка дня&lt;br&gt;[Индекс питания 0–100]" vertex="1">
+          <mxGeometry x="25" y="780" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="act_start" parent="lane_steps" style="ellipse;whiteSpace=wrap;html=1;fillColor=#000000;" value="" vertex="1">
+          <mxGeometry x="165" y="50" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="act_start_lbl" parent="lane_steps" style="text;html=1;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;fontSize=12;" value="[Пользователь добавляет приём пищи]" vertex="1">
+          <mxGeometry x="55" y="82" width="250" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="act_step1" parent="lane_steps" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="Выбирает приём пищи и ищет&lt;br&gt;продукт / сканирует штрихкод" vertex="1">
+          <mxGeometry x="75" y="115" width="210" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="act_dec1" parent="lane_steps" style="rhombus;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" value="Продукт&lt;br&gt;найден?" vertex="1">
+          <mxGeometry x="120" y="205" width="120" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="act_err" parent="lane_steps" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="Выводит сообщение об&lt;br&gt;ошибке / ручной ввод" vertex="1">
+          <mxGeometry x="85" y="345" width="190" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="act_step2" parent="lane_steps" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="Вводит массу порции (г)&lt;br&gt;в карточке продукта" vertex="1">
+          <mxGeometry x="85" y="455" width="190" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="act_dec2" parent="lane_steps" style="rhombus;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" value="Масса&lt;br&gt;1–5000 г?" vertex="1">
+          <mxGeometry x="120" y="550" width="120" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="act_step3" parent="lane_steps" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="Рассчитывает КБЖУ и сохраняет&lt;br&gt;запись в SQLite / PostgreSQL" vertex="1">
+          <mxGeometry x="75" y="680" width="210" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="act_step4" parent="lane_steps" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="Пересчитывает остаток ккал&lt;br&gt;и Индекс питания дня (0–100)" vertex="1">
+          <mxGeometry x="75" y="780" width="210" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="act_end_outer" parent="lane_steps" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;" value="" vertex="1">
+          <mxGeometry x="163" y="875" width="34" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="act_end_inner" parent="lane_steps" style="ellipse;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=none;" value="" vertex="1">
+          <mxGeometry x="169" y="881" width="22" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="f_s_1" edge="1" parent="lane_steps" source="act_start" target="act_step1" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=1.2;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f_1_d1" edge="1" parent="lane_steps" source="act_step1" target="act_dec1" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=1.2;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f_d1_err" edge="1" parent="lane_steps" source="act_dec1" target="act_err" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=1.2;endArrow=classic;" value="[Нет]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f_d1_2" edge="1" parent="lane_steps" source="act_dec1" target="act_step2" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=1.2;endArrow=classic;" value="[Да]">
+          <mxGeometry relative="1" x="-0.35" y="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="320" y="240" />
+              <mxPoint x="320" y="430" />
+              <mxPoint x="180" y="430" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_2_d2" edge="1" parent="lane_steps" source="act_step2" target="act_dec2" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=1.2;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f_d2_err" edge="1" parent="lane_steps" source="act_dec2" target="act_err" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=1.2;endArrow=classic;" value="[Нет]">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="40" y="585" />
+              <mxPoint x="40" y="375" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_d2_3" edge="1" parent="lane_steps" source="act_dec2" target="act_step3" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=1.2;endArrow=classic;" value="[Да]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f_3_4" edge="1" parent="lane_steps" source="act_step3" target="act_step4" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=1.2;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f_4_end" edge="1" parent="lane_steps" source="act_step4" target="act_end_outer" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=1.2;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f_err_end" edge="1" parent="lane_steps" source="act_err" target="act_end_outer" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeWidth=2;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="330" y="375" />
+              <mxPoint x="330" y="892" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="act_user" parent="lane_actors" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=14;fontStyle=1;" value="Пользователь" vertex="1">
+          <mxGeometry x="65" y="390" width="40" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="rule_1" parent="lane_rules" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;size=15;align=left;spacing=6;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" value="BR-1: Поиск продуктов:
+1. Поиск идёт по локальному каталогу.
+2. При отсутствии или запросе в OFF выполняется обращение к Open Food Facts API." vertex="1">
+          <mxGeometry x="20" y="100" width="230" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="rule_2" parent="lane_rules" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;size=15;align=left;spacing=6;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" value="BR-2: Расчёт порции:
+1. Вес порции от 1 до 5000 г.
+2. КБЖУ = (норма_100г * вес) / 100.
+3. Итог округляется до 0.1." vertex="1">
+          <mxGeometry x="20" y="440" width="230" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="rule_3" parent="lane_rules" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;size=15;align=left;spacing=6;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" value="BR-3: Индекс питания (0–100):
+Учитывает калории (40 б.), БЖУ (30 б.), воду (15 б.) и клетчатку (15 б.)." vertex="1">
+          <mxGeometry x="20" y="755" width="230" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="l_art_1" edge="1" parent="1" source="art_query" target="act_step1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l_art_2" edge="1" parent="1" source="act_err" target="art_error" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l_art_3" edge="1" parent="1" source="art_portion" target="act_step2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l_art_4" edge="1" parent="1" source="act_step3" target="art_entry" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l_art_5" edge="1" parent="1" source="act_step4" target="art_summary" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l_u_1" edge="1" parent="1" source="act_user" target="act_step1" style="edgeStyle=none;html=1;endArrow=none;dashed=1;strokeColor=#64748b;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l_u_2" edge="1" parent="1" source="act_user" target="act_step2" style="edgeStyle=none;html=1;endArrow=none;dashed=1;strokeColor=#64748b;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l_r_1" edge="1" parent="1" source="rule_1" target="act_step1" style="edgeStyle=none;html=1;endArrow=none;dashed=1;strokeColor=#64748b;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l_r_2" edge="1" parent="1" source="rule_2" target="act_step2" style="edgeStyle=none;html=1;endArrow=none;dashed=1;strokeColor=#64748b;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l_r_3" edge="1" parent="1" source="rule_3" target="act_step4" style="edgeStyle=none;html=1;endArrow=none;dashed=1;strokeColor=#64748b;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

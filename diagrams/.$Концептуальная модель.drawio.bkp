@@ -1,0 +1,292 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.3.0 Chrome/140.0.7339.249 Electron/38.7.2 Safari/537.36" version="29.3.0" pages="1">
+  <diagram id="conc_caloriecalc" name="Conceptual-Model-Chen-CalorieCalc">
+    <mxGraphModel dx="1420" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="e_user" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Пользователь" vertex="1">
+          <mxGeometry x="760" y="480" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_category" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Категория" vertex="1">
+          <mxGeometry x="120" y="480" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_product" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Продукт" vertex="1">
+          <mxGeometry x="360" y="260" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_recipe" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Рецепт" vertex="1">
+          <mxGeometry x="360" y="700" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_diary" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Запись дневника" vertex="1">
+          <mxGeometry x="755" y="220" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_water" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Водный баланс" vertex="1">
+          <mxGeometry x="1190" y="260" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_activity" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Активность" vertex="1">
+          <mxGeometry x="1230" y="480" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_measure" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Замер тела" vertex="1">
+          <mxGeometry x="1190" y="700" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_note" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Заметка дня" vertex="1">
+          <mxGeometry x="760" y="760" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fasting" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=14;fillColor=#eff6ff;strokeColor=#1e40af;strokeWidth=1.5;" value="Интервальное&lt;br&gt;голодание" vertex="1">
+          <mxGeometry x="1010" y="820" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="r_cat_prod" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Классифицирует&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="130" y="255" width="130" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="r_cat_rec" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Классифицирует&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="130" y="695" width="130" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="r_prod_rec" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Входит в состав&lt;br&gt;(M:N)" vertex="1">
+          <mxGeometry x="365" y="475" width="130" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="r_user_rec" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Создаёт&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="555" y="695" width="115" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_user_diary" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Ведёт&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="775" y="355" width="120" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_prod_diary" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Добавляется в&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="565" y="220" width="125" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_rec_diary" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Добавляется в&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="565" y="345" width="125" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_user_water" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Фиксирует&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="990" y="340" width="120" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_user_act" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Выполняет&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="1010" y="478" width="120" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_user_meas" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Снимает&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="990" y="635" width="120" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_user_note" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Оставляет&lt;br&gt;(1:N)" vertex="1">
+          <mxGeometry x="775" y="635" width="120" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_user_fast" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;strokeWidth=1.2;" value="Соблюдает&lt;br&gt;(1:1)" vertex="1">
+          <mxGeometry x="915" y="705" width="115" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_0" edge="1" parent="1" source="e_category" target="r_cat_prod" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_1" edge="1" parent="1" source="r_cat_prod" target="e_product" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_2" edge="1" parent="1" source="e_category" target="r_cat_rec" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_3" edge="1" parent="1" source="r_cat_rec" target="e_recipe" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_4" edge="1" parent="1" source="e_product" target="r_prod_rec" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_5" edge="1" parent="1" source="r_prod_rec" target="e_recipe" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_6" edge="1" parent="1" source="e_user" target="r_user_rec" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_7" edge="1" parent="1" source="r_user_rec" target="e_recipe" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_8" edge="1" parent="1" source="e_user" target="r_user_diary" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_9" edge="1" parent="1" source="r_user_diary" target="e_diary" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_10" edge="1" parent="1" source="e_product" target="r_prod_diary" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_11" edge="1" parent="1" source="r_prod_diary" target="e_diary" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_12" edge="1" parent="1" source="e_recipe" target="r_rec_diary" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_13" edge="1" parent="1" source="r_rec_diary" target="e_diary" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_14" edge="1" parent="1" source="e_user" target="r_user_water" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_15" edge="1" parent="1" source="r_user_water" target="e_water" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_16" edge="1" parent="1" source="e_user" target="r_user_act" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_17" edge="1" parent="1" source="r_user_act" target="e_activity" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_18" edge="1" parent="1" source="e_user" target="r_user_meas" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_19" edge="1" parent="1" source="r_user_meas" target="e_measure" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_20" edge="1" parent="1" source="e_user" target="r_user_note" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_21" edge="1" parent="1" source="r_user_note" target="e_note" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_22" edge="1" parent="1" source="e_user" target="r_user_fast" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rl_23" edge="1" parent="1" source="r_user_fast" target="e_fasting" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_user_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код пользователя&lt;/u&gt;" vertex="1">
+          <mxGeometry x="615" y="535" width="130" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_user_id" edge="1" parent="1" source="e_user" target="a_user_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_user_email" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Email" vertex="1">
+          <mxGeometry x="615" y="480" width="95" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_user_email" edge="1" parent="1" source="e_user" target="a_user_email" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_user_targets" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Нормы ККБЖУ и воды" vertex="1">
+          <mxGeometry x="615" y="425" width="135" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_user_targets" edge="1" parent="1" source="e_user" target="a_user_targets" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cat_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код категории&lt;/u&gt;" vertex="1">
+          <mxGeometry x="15" y="405" width="115" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_cat_id" edge="1" parent="1" source="e_category" target="a_cat_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cat_name" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Название и тип" vertex="1">
+          <mxGeometry x="15" y="560" width="115" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_cat_name" edge="1" parent="1" source="e_category" target="a_cat_name" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_prod_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код продукта&lt;/u&gt;" vertex="1">
+          <mxGeometry x="250" y="175" width="115" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_prod_id" edge="1" parent="1" source="e_product" target="a_prod_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_prod_kbzhu" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="КБЖУ и клетчатка / 100г" vertex="1">
+          <mxGeometry x="380" y="165" width="155" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_prod_kbzhu" edge="1" parent="1" source="e_product" target="a_prod_kbzhu" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_prod_barcode" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Штрихкод" vertex="1">
+          <mxGeometry x="230" y="325" width="100" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_prod_barcode" edge="1" parent="1" source="e_product" target="a_prod_barcode" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_rec_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код рецепта&lt;/u&gt;" vertex="1">
+          <mxGeometry x="230" y="775" width="115" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_rec_id" edge="1" parent="1" source="e_recipe" target="a_rec_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_rec_tot" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Итого КБЖУ и вес" vertex="1">
+          <mxGeometry x="365" y="790" width="135" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_rec_tot" edge="1" parent="1" source="e_recipe" target="a_rec_tot" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_ing_w" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Масса ингредиента (г)" vertex="1">
+          <mxGeometry x="215" y="585" width="125" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_ing_w" edge="1" parent="1" source="r_prod_rec" target="a_ing_w" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_dia_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код записи&lt;/u&gt;" vertex="1">
+          <mxGeometry x="675" y="125" width="110" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_dia_id" edge="1" parent="1" source="e_diary" target="a_dia_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_dia_dt" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Дата, приём пищи" vertex="1">
+          <mxGeometry x="795" y="120" width="130" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_dia_dt" edge="1" parent="1" source="e_diary" target="a_dia_dt" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_dia_val" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Вес (г) и КБЖУ" vertex="1">
+          <mxGeometry x="930" y="145" width="120" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_dia_val" edge="1" parent="1" source="e_diary" target="a_dia_val" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wat_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код записи воды&lt;/u&gt;" vertex="1">
+          <mxGeometry x="1185" y="165" width="130" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_wat_id" edge="1" parent="1" source="e_water" target="a_wat_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wat_ml" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Дата и объём (мл)" vertex="1">
+          <mxGeometry x="1360" y="230" width="130" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_wat_ml" edge="1" parent="1" source="e_water" target="a_wat_ml" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_act_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код активности&lt;/u&gt;" vertex="1">
+          <mxGeometry x="1390" y="425" width="125" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_act_id" edge="1" parent="1" source="e_activity" target="a_act_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_act_cal" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Тип, мин, ккал" vertex="1">
+          <mxGeometry x="1390" y="520" width="120" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_act_cal" edge="1" parent="1" source="e_activity" target="a_act_cal" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_mea_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код замера&lt;/u&gt;" vertex="1">
+          <mxGeometry x="1365" y="675" width="115" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_mea_id" edge="1" parent="1" source="e_measure" target="a_mea_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_mea_val" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Вес (кг) и обхваты" vertex="1">
+          <mxGeometry x="1355" y="750" width="135" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_mea_val" edge="1" parent="1" source="e_measure" target="a_mea_val" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_not_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код заметки&lt;/u&gt;" vertex="1">
+          <mxGeometry x="615" y="810" width="115" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_not_id" edge="1" parent="1" source="e_note" target="a_not_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_not_txt" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Сон, энергия, настроение" vertex="1">
+          <mxGeometry x="755" y="855" width="155" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_not_txt" edge="1" parent="1" source="e_note" target="a_not_txt" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_fst_id" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="&lt;u&gt;Код сессии&lt;/u&gt;" vertex="1">
+          <mxGeometry x="1030" y="910" width="115" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_fst_id" edge="1" parent="1" source="e_fasting" target="a_fst_id" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_fst_pro" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#475569;" value="Протокол и статус" vertex="1">
+          <mxGeometry x="1185" y="855" width="135" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="al_a_fst_pro" edge="1" parent="1" source="e_fasting" target="a_fst_pro" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;strokeWidth=1.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

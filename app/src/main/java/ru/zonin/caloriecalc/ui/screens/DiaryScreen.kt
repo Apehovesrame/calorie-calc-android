@@ -148,6 +148,7 @@ fun DiaryScreen(
     onDeleteActivity: (Long) -> Unit = {},
     onSaveDailyNote: (Double?, Int?, String?, String) -> Unit = { _, _, _, _ -> },
     onDeleteDailyNote: () -> Unit = {},
+    onSaveSleep: (Double?) -> Unit = {},
     onUpdateEntryWeight: (DiaryEntryEntity, Double) -> Unit,
     onDeleteEntry: (Long) -> Unit,
     onAddWater: (Int) -> Unit,
@@ -361,12 +362,32 @@ fun DiaryScreen(
                 }
             }
 
-            if (diarySettings.showActivityTracker) {
+            val hasAnyActivityRow = diarySettings.showActivityKcalRow ||
+                diarySettings.showStepCounter ||
+                diarySettings.showSleepTracker
+            if (diarySettings.showActivityTracker && hasAnyActivityRow) {
                 item {
                     ActivityTrackerDiaryCard(
                         activities = diaryState.activities,
+                        stepCounter = stepCounter,
+                        dailyNote = diaryState.dailyNote,
+                        weightKg = user.weightKg,
+                        showActivityRow = diarySettings.showActivityKcalRow,
+                        showStepsRow = diarySettings.showStepCounter,
+                        showSleepRow = diarySettings.showSleepTracker,
+                        activityGoalKcal = diarySettings.activityGoalKcal,
+                        sleepGoalMinutes = diarySettings.sleepGoalMinutes,
                         onAddClick = { showAddActivityDialog = true },
-                        onDelete = onDeleteActivity
+                        onDelete = onDeleteActivity,
+                        onAddManualSteps = onAddManualSteps,
+                        onSetDailyStepGoal = onSetDailyStepGoal,
+                        onSaveSleep = onSaveSleep,
+                        onUpdateActivityGoalKcal = { newGoal ->
+                            onUpdateDiarySettings(diarySettings.copy(activityGoalKcal = newGoal))
+                        },
+                        onUpdateSleepGoalMinutes = { newGoal ->
+                            onUpdateDiarySettings(diarySettings.copy(sleepGoalMinutes = newGoal))
+                        }
                     )
                 }
             }
@@ -385,17 +406,6 @@ fun DiaryScreen(
                     FastingTrackerDiaryCard(
                         fastingState = fastingState,
                         onUpdateFastingState = onUpdateFastingState
-                    )
-                }
-            }
-
-            if (diarySettings.showStepCounter) {
-                item {
-                    StepCounterDiaryCard(
-                        stepCounter = stepCounter,
-                        weightKg = user.weightKg,
-                        onAddManualSteps = onAddManualSteps,
-                        onSetDailyStepGoal = onSetDailyStepGoal
                     )
                 }
             }

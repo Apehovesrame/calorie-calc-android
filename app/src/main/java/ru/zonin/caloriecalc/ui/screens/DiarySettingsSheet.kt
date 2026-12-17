@@ -207,6 +207,32 @@ fun DiarySettingsSheet(
                             onUpdateDiarySettings(diarySettings.copy(showWeekStrip = it))
                         }
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    SettingsSectionTitle("Карточка «Активность»")
+                    SettingsTogglePillRow(
+                        title = "Активность (ккал)",
+                        subtitle = "Строка сожжённых калорий и тренировок",
+                        checked = diarySettings.showActivityKcalRow,
+                        onCheckedChange = {
+                            onUpdateDiarySettings(diarySettings.copy(showActivityKcalRow = it))
+                        }
+                    )
+                    SettingsTogglePillRow(
+                        title = "Шаги",
+                        subtitle = "Встроенный шагомер (TYPE_STEP_COUNTER) и цель шагов",
+                        checked = diarySettings.showStepCounter,
+                        onCheckedChange = {
+                            onUpdateDiarySettings(diarySettings.copy(showStepCounter = it))
+                        }
+                    )
+                    SettingsTogglePillRow(
+                        title = "Сон",
+                        subtitle = "Продолжительность сна за выбранный день",
+                        checked = diarySettings.showSleepTracker,
+                        onCheckedChange = {
+                            onUpdateDiarySettings(diarySettings.copy(showSleepTracker = it))
+                        }
+                    )
                 }
 
                 DiarySettingsPage.TRACKERS -> {
@@ -219,8 +245,8 @@ fun DiarySettingsSheet(
                         }
                     )
                     SettingsTogglePillRow(
-                        title = "Активность и тренировки",
-                        subtitle = "Учёт тренировок и сожжённых калорий в балансе дня",
+                        title = "Активность",
+                        subtitle = "Учёт тренировок, шагов и продолжительности сна",
                         checked = diarySettings.showActivityTracker,
                         onCheckedChange = {
                             onUpdateDiarySettings(diarySettings.copy(showActivityTracker = it))
@@ -240,14 +266,6 @@ fun DiarySettingsSheet(
                         checked = diarySettings.showFastingTracker,
                         onCheckedChange = {
                             onUpdateDiarySettings(diarySettings.copy(showFastingTracker = it))
-                        }
-                    )
-                    SettingsTogglePillRow(
-                        title = "Встроенный шагомер",
-                        subtitle = "Чтение шагов с аппаратного датчика (TYPE_STEP_COUNTER)",
-                        checked = diarySettings.showStepCounter,
-                        onCheckedChange = {
-                            onUpdateDiarySettings(diarySettings.copy(showStepCounter = it))
                         }
                     )
                     SettingsTogglePillRow(

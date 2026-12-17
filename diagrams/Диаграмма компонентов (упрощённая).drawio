@@ -1,0 +1,88 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.3.0 Chrome/140.0.7339.249 Electron/38.7.2 Safari/537.36" version="29.3.0" pages="1">
+  <diagram id="comp_simple_caloriecalc" name="Component Diagram Simple - CalorieCalc">
+    <mxGraphModel dx="1320" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1240" pageHeight="675" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c_web" parent="1" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#f0fdf4;strokeColor=#166534;strokeWidth=1.5;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«component»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;Веб-приложение (SPA)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;color:#334155;&quot;&gt;HTML / CSS / JavaScript (браузер)&lt;/span&gt;" vertex="1">
+          <mxGeometry x="40" y="60" width="280" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="c_android" parent="1" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=1.5;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«component»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;Android-приложение&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;color:#334155;&quot;&gt;Kotlin, Compose, сканер, шагомер&lt;/span&gt;" vertex="1">
+          <mxGeometry x="40" y="200" width="280" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sqlite" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;spacingLeft=8;spacingRight=8;fillColor=#fefce8;strokeColor=#a16207;strokeWidth=1.5;" value="&lt;span style=&quot;font-size:10px;color:#713f12;&quot;&gt;«database»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;Локальная БД (SQLite)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;color:#422006;&quot;&gt;Room, автономное хранение&lt;/span&gt;" vertex="1">
+          <mxGeometry x="40" y="390" width="280" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="pkg_server" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fontSize=14;fontStyle=1;rounded=0;fillColor=#eff6ff;strokeColor=#1d4ed8;" value="Сервер (Spring Boot)" vertex="1">
+          <mxGeometry x="495" y="35" width="340" height="455" as="geometry" />
+        </mxCell>
+        <mxCell id="s_api" parent="pkg_server" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#ffffff;strokeColor=#334155;strokeWidth=1.4;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«component»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;REST API и безопасность&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;color:#334155;&quot;&gt;Контроллеры, JWT, Swagger&lt;/span&gt;" vertex="1">
+          <mxGeometry x="50" y="55" width="260" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="s_logic" parent="pkg_server" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#ffffff;strokeColor=#334155;strokeWidth=1.4;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«component»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;Бизнес-логика и отчёты&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;color:#334155;&quot;&gt;ККБЖУ, дневник, рецепты, PDF/XLSX&lt;/span&gt;" vertex="1">
+          <mxGeometry x="50" y="195" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="s_jpa" parent="pkg_server" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#ffffff;strokeColor=#334155;strokeWidth=1.4;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«component»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;Доступ к данным (JPA)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;color:#334155;&quot;&gt;Репозитории Spring Data / Hibernate&lt;/span&gt;" vertex="1">
+          <mxGeometry x="50" y="345" width="260" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_smtp" parent="1" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#fff7ed;strokeColor=#c2410c;strokeWidth=1.4;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«external service»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;SMTP-сервер&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;color:#334155;&quot;&gt;Отправка отчётов на почту&lt;/span&gt;" vertex="1">
+          <mxGeometry x="945" y="232" width="255" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_pg" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;spacingLeft=8;spacingRight=8;fillColor=#fefce8;strokeColor=#a16207;strokeWidth=1.5;" value="&lt;span style=&quot;font-size:10px;color:#713f12;&quot;&gt;«database»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;color:#422006;&quot;&gt;Основная БД сервера&lt;/span&gt;" vertex="1">
+          <mxGeometry x="945" y="375" width="255" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_off" parent="1" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#fff7ed;strokeColor=#c2410c;strokeWidth=1.4;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«external service»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;Open Food Facts API&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;color:#334155;&quot;&gt;База продуктов и штрихкодов&lt;/span&gt;" vertex="1">
+          <mxGeometry x="530" y="550" width="290" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="e_s_api_logic" edge="1" parent="pkg_server" source="s_api" target="s_logic" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;endArrow=open;endSize=10;strokeWidth=1.4;strokeColor=#334155;labelBackgroundColor=#ffffff;fontSize=11;" value="«use»">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_s_logic_jpa" edge="1" parent="pkg_server" source="s_logic" target="s_jpa" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;endArrow=open;endSize=10;strokeWidth=1.4;strokeColor=#334155;labelBackgroundColor=#ffffff;fontSize=11;" value="«use»">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_web_api" edge="1" parent="1" source="c_web" target="s_api" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endSize=10;strokeWidth=1.5;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=11;" value="HTTPS / JWT">
+          <mxGeometry relative="1" x="-0.3" y="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="410" y="102" />
+              <mxPoint x="410" y="118" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_and_api" edge="1" parent="1" source="c_android" target="s_api" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endSize=10;strokeWidth=1.5;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=11;" value="HTTP / JWT">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="410" y="228" />
+              <mxPoint x="410" y="150" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_and_sqlite" edge="1" parent="1" source="c_android" target="c_sqlite" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endSize=10;strokeWidth=1.5;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=11;" value="Room / SQL">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_and_off" edge="1" parent="1" source="c_android" target="ext_off" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;endArrow=open;endSize=10;strokeWidth=1.4;strokeColor=#334155;labelBackgroundColor=#ffffff;fontSize=11;" value="HTTPS / JSON">
+          <mxGeometry relative="1" x="0.3" y="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="410" y="280" />
+              <mxPoint x="410" y="592" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_srv_off" edge="1" parent="1" source="s_logic" target="ext_off" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;endArrow=open;endSize=10;strokeWidth=1.4;strokeColor=#334155;labelBackgroundColor=#ffffff;fontSize=11;" value="HTTPS / JSON">
+          <mxGeometry relative="1" x="0.45" y="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="520" y="282" />
+              <mxPoint x="520" y="518" />
+              <mxPoint x="675" y="518" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_srv_smtp" edge="1" parent="1" source="s_logic" target="ext_smtp" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;endArrow=open;endSize=10;strokeWidth=1.4;strokeColor=#334155;labelBackgroundColor=#ffffff;fontSize=11;" value="SMTP">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_jpa_pg" edge="1" parent="1" source="s_jpa" target="ext_pg" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endSize=10;strokeWidth=1.5;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=11;" value="JDBC / SQL">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

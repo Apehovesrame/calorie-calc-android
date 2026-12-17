@@ -1,0 +1,149 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.3.0 Chrome/140.0.7339.249 Electron/38.7.2 Safari/537.36" version="29.3.0" pages="1">
+  <diagram id="uc_caloriecalc" name="Use Case Model - CalorieCalc">
+    <mxGraphModel dx="1420" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1240" pageHeight="940" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="sys_caloriecalc" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fontSize=15;fontStyle=1;resizable=0;rounded=0;fillColor=#f8fafc;strokeColor=#475569;" value="Система расчёта калорийности блюд и рациона (CalorieCalc)" vertex="1">
+          <mxGeometry x="230" y="40" width="780" height="790" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_auth" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Регистрация и вход&lt;br&gt;(JWT / SQLite)" vertex="1">
+          <mxGeometry x="45" y="65" width="195" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_profile" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Анкетирование и&lt;br&gt;параметры тела" vertex="1">
+          <mxGeometry x="45" y="160" width="195" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_mifflin" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Расчёт ККБЖУ, воды и&lt;br&gt;ИМТ (Миффлин — Сан Жеор)" vertex="1">
+          <mxGeometry x="480" y="145" width="240" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_diary" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontStyle=1;fillColor=#eff6ff;strokeColor=#2563eb;" value="Ведение дневника&lt;br&gt;питания" vertex="1">
+          <mxGeometry x="50" y="275" width="195" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_barcode" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Поиск по штрихкоду /&lt;br&gt;Open Food Facts API" vertex="1">
+          <mxGeometry x="490" y="250" width="230" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_quick" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Быстрый ввод калорий /&lt;br&gt;копирование приёмов" vertex="1">
+          <mxGeometry x="490" y="335" width="230" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_trackers" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Трекинг воды, активностей&lt;br&gt;и интервального голодания" vertex="1">
+          <mxGeometry x="45" y="380" width="225" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_notes" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Учёт замеров веса&lt;br&gt;и заметок дня" vertex="1">
+          <mxGeometry x="45" y="480" width="205" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_recipes" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Конструктор рецептов&lt;br&gt;и избранное" vertex="1">
+          <mxGeometry x="45" y="575" width="205" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_calc_recipe" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Пересчёт КБЖУ блюда&lt;br&gt;и одной порции" vertex="1">
+          <mxGeometry x="490" y="565" width="220" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_reports" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Аналитика и экспорт&lt;br&gt;отчётов (PDF / XLSX)" vertex="1">
+          <mxGeometry x="45" y="680" width="215" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_digest" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Отправка e-mail&lt;br&gt;дайджеста" vertex="1">
+          <mxGeometry x="325" y="690" width="175" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_catalog_admin" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Управление каталогом&lt;br&gt;продуктов и категорий" vertex="1">
+          <mxGeometry x="505" y="435" width="220" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_users_admin" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Управление пользователями&lt;br&gt;и ролями" vertex="1">
+          <mxGeometry x="505" y="650" width="220" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_sql_admin" parent="sys_caloriecalc" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#334155;" value="Выполнение SQL-запросов&lt;br&gt;в консоли (Room / БД)" vertex="1">
+          <mxGeometry x="505" y="725" width="220" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="e_inc_mifflin" edge="1" parent="sys_caloriecalc" source="uc_profile" target="uc_mifflin" style="edgeStyle=none;html=1;dashed=1;endArrow=open;endSize=12;strokeColor=#475569;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_inc_1" connectable="0" parent="e_inc_mifflin" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" vertex="1">
+          <mxGeometry relative="1" x="0" y="0" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_ext_barcode" edge="1" parent="sys_caloriecalc" source="uc_barcode" target="uc_diary" style="edgeStyle=none;html=1;dashed=1;endArrow=open;endSize=12;strokeColor=#475569;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_ext_1" connectable="0" parent="e_ext_barcode" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" vertex="1">
+          <mxGeometry relative="1" x="0" y="0" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_ext_quick" edge="1" parent="sys_caloriecalc" source="uc_quick" target="uc_diary" style="edgeStyle=none;html=1;dashed=1;endArrow=open;endSize=12;strokeColor=#475569;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_ext_2" connectable="0" parent="e_ext_quick" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" vertex="1">
+          <mxGeometry relative="1" x="0" y="0" as="geometry">
+            <mxPoint x="0" y="12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_inc_recipe" edge="1" parent="sys_caloriecalc" source="uc_recipes" target="uc_calc_recipe" style="edgeStyle=none;html=1;dashed=1;endArrow=open;endSize=12;strokeColor=#475569;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_inc_2" connectable="0" parent="e_inc_recipe" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" vertex="1">
+          <mxGeometry relative="1" x="0" y="0" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_ext_digest" edge="1" parent="sys_caloriecalc" source="uc_digest" target="uc_reports" style="edgeStyle=none;html=1;dashed=1;endArrow=open;endSize=12;strokeColor=#475569;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_ext_3" connectable="0" parent="e_ext_digest" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" vertex="1">
+          <mxGeometry relative="1" x="0" y="0" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor_user" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=14;fontStyle=1;" value="Пользователь" vertex="1">
+          <mxGeometry x="80" y="380" width="45" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_admin" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=14;fontStyle=1;" value="Администратор" vertex="1">
+          <mxGeometry x="1085" y="535" width="45" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_off" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=14;fontStyle=1;" value="Open Food Facts
+API" vertex="1">
+          <mxGeometry x="1085" y="250" width="45" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_u_0" edge="1" parent="1" source="actor_user" target="uc_auth" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_u_1" edge="1" parent="1" source="actor_user" target="uc_profile" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_u_2" edge="1" parent="1" source="actor_user" target="uc_diary" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_u_3" edge="1" parent="1" source="actor_user" target="uc_trackers" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_u_4" edge="1" parent="1" source="actor_user" target="uc_notes" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_u_5" edge="1" parent="1" source="actor_user" target="uc_recipes" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_u_6" edge="1" parent="1" source="actor_user" target="uc_reports" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_a_0" edge="1" parent="1" source="actor_admin" target="uc_catalog_admin" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_a_1" edge="1" parent="1" source="actor_admin" target="uc_users_admin" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_a_2" edge="1" parent="1" source="actor_admin" target="uc_sql_admin" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc_off" edge="1" parent="1" source="uc_barcode" target="actor_off" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gen_admin_user" edge="1" parent="1" source="actor_admin" target="actor_user" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endSize=12;endFill=0;strokeColor=#334155;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1107" y="870" />
+              <mxPoint x="102" y="870" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

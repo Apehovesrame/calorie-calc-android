@@ -1,0 +1,122 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.3.0 Chrome/140.0.7339.249 Electron/38.7.2 Safari/537.36" version="29.3.0" pages="1">
+  <diagram id="seq_caloriecalc" name="Sequence Diagram - Добавление продукта в дневник">
+    <mxGraphModel dx="1420" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1380" pageHeight="880" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ll_user" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fontStyle=1;fontSize=14;strokeWidth=1.2;fillColor=#f8fafc;strokeColor=#334155;" value="Пользователь" vertex="1">
+          <mxGeometry x="60" y="40" width="150" height="770" as="geometry" />
+        </mxCell>
+        <mxCell id="ll_ui" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fontStyle=1;fontSize=14;strokeWidth=1.2;fillColor=#f8fafc;strokeColor=#334155;" value="Клиент&lt;br&gt;(Android / Web UI)" vertex="1">
+          <mxGeometry x="270" y="40" width="150" height="770" as="geometry" />
+        </mxCell>
+        <mxCell id="ll_api" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fontStyle=1;fontSize=14;strokeWidth=1.2;fillColor=#f8fafc;strokeColor=#334155;" value="REST API&lt;br&gt;(Spring Boot)" vertex="1">
+          <mxGeometry x="490" y="40" width="150" height="770" as="geometry" />
+        </mxCell>
+        <mxCell id="ll_calc" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fontStyle=1;fontSize=14;strokeWidth=1.2;fillColor=#f8fafc;strokeColor=#334155;" value="Сервис расчёта&lt;br&gt;КБЖУ" vertex="1">
+          <mxGeometry x="710" y="40" width="150" height="770" as="geometry" />
+        </mxCell>
+        <mxCell id="ll_off" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fontStyle=1;fontSize=14;strokeWidth=1.2;fillColor=#f8fafc;strokeColor=#334155;" value="Open Food Facts&lt;br&gt;API" vertex="1">
+          <mxGeometry x="930" y="40" width="150" height="770" as="geometry" />
+        </mxCell>
+        <mxCell id="ll_db" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fontStyle=1;fontSize=14;strokeWidth=1.2;fillColor=#f8fafc;strokeColor=#334155;" value="БД PostgreSQL /&lt;br&gt;Room SQLite" vertex="1">
+          <mxGeometry x="1150" y="40" width="150" height="770" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=13;strokeWidth=1.2;" value="1. Ввести запрос / штрихкод()">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="135" y="140" as="sourcePoint" />
+            <mxPoint x="345" y="140" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s2" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=13;strokeWidth=1.2;" value="2. GET /api/products?q=...">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="345" y="190" as="sourcePoint" />
+            <mxPoint x="565" y="190" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s3" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=13;strokeWidth=1.2;" value="3. Поиск в каталоге products">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="565" y="240" as="sourcePoint" />
+            <mxPoint x="1225" y="240" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;endSize=8;fontSize=13;strokeWidth=1.2;" value="4. Список локальных продуктов">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1225" y="290" as="sourcePoint" />
+            <mxPoint x="565" y="290" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s5" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=13;strokeWidth=1.2;" value="5. [Не найдено] Запрос в Open Food Facts">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="565" y="340" as="sourcePoint" />
+            <mxPoint x="1005" y="340" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s6" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;endSize=8;fontSize=13;strokeWidth=1.2;" value="6. Карточка товара и КБЖУ / 100 г">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1005" y="390" as="sourcePoint" />
+            <mxPoint x="565" y="390" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s7" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;endSize=8;fontSize=13;strokeWidth=1.2;" value="7. Открыть карточку продукта с КБЖУ">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="565" y="440" as="sourcePoint" />
+            <mxPoint x="345" y="440" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s8" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=13;strokeWidth=1.2;" value="8. Выбрать приём пищи,&lt;br&gt;массу (г) и нажать «Добавить»">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="135" y="495" as="sourcePoint" />
+            <mxPoint x="345" y="495" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s9" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=13;strokeWidth=1.2;" value="9. POST /api/diary (mealType, weightGrams)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="345" y="545" as="sourcePoint" />
+            <mxPoint x="565" y="545" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s10" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=13;strokeWidth=1.2;" value="10. calculatePortion(КБЖУ, weightGrams)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="565" y="595" as="sourcePoint" />
+            <mxPoint x="785" y="595" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s11" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;endSize=8;fontSize=13;strokeWidth=1.2;" value="11. Значения КБЖУ и клетчатки порции">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="785" y="640" as="sourcePoint" />
+            <mxPoint x="565" y="640" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s12" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=13;strokeWidth=1.2;" value="12. INSERT INTO diary_entries (...)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="565" y="690" as="sourcePoint" />
+            <mxPoint x="1225" y="690" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s13" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;endSize=8;fontSize=13;strokeWidth=1.2;" value="13. Запись сохранена">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1225" y="735" as="sourcePoint" />
+            <mxPoint x="565" y="735" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s14" edge="1" parent="1" style="html=1;align=left;verticalAlign=middle;endArrow=block;edgeStyle=orthogonalEdgeStyle;curved=1;rounded=1;fontSize=13;strokeWidth=1.2;" value="14. Пересчитать сводку и&lt;br&gt;Индекс питания дня()">
+          <mxGeometry relative="1" x="0.0" y="12" as="geometry">
+            <mxPoint x="565" y="748" as="sourcePoint" />
+            <mxPoint x="565" y="782" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="610" y="748" />
+              <mxPoint x="610" y="782" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s15" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;endSize=8;fontSize=13;strokeWidth=1.2;" value="15. Обновлённый дневник и сводка КБЖУ">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="565" y="805" as="sourcePoint" />
+            <mxPoint x="135" y="805" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

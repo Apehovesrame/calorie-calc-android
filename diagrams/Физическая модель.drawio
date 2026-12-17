@@ -1,0 +1,113 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.3.0 Chrome/140.0.7339.249 Electron/38.7.2 Safari/537.36" version="29.3.0">
+  <diagram id="phys_caloriecalc" name="Physical-Model-PostgreSQL-CalorieCalc">
+    <mxGraphModel dx="1250" dy="847" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1740" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="pt_categories" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;categories&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;name VARCHAR(100) NOT NULL&lt;br&gt;type VARCHAR(20) NOT NULL CHECK (PRODUCT|RECIPE)&lt;br&gt;icon_key VARCHAR(50) NOT NULL" vertex="1">
+          <mxGeometry height="124" width="340" x="30" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_products" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;products&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;name VARCHAR(120) NOT NULL&lt;br&gt;category_id BIGINT NOT NULL (FK)&lt;br&gt;calories_per_100g DOUBLE PRECISION NOT NULL&lt;br&gt;protein_per_100g DOUBLE PRECISION NOT NULL&lt;br&gt;fat_per_100g DOUBLE PRECISION NOT NULL&lt;br&gt;carbs_per_100g DOUBLE PRECISION NOT NULL&lt;br&gt;fiber_per_100g DOUBLE PRECISION NOT NULL&lt;br&gt;default_serving_g INT NOT NULL&lt;br&gt;barcode VARCHAR(64)&lt;br&gt;is_verified BOOLEAN NOT NULL DEFAULT TRUE&lt;br&gt;created_by_user_id BIGINT" vertex="1">
+          <mxGeometry height="230" width="340" x="30" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_recipe_ing" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;recipe_ingredients&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;recipe_id BIGINT NOT NULL (FK)&lt;br&gt;product_id BIGINT NOT NULL (FK)&lt;br&gt;weight_grams DOUBLE PRECISION NOT NULL" vertex="1">
+          <mxGeometry height="110" width="340" x="30" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_recipes" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;recipes&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;name VARCHAR(140) NOT NULL&lt;br&gt;description VARCHAR(1500) NOT NULL&lt;br&gt;category_id BIGINT NOT NULL (FK)&lt;br&gt;author_user_id BIGINT NOT NULL (FK)&lt;br&gt;is_system BOOLEAN NOT NULL&lt;br&gt;is_favorite BOOLEAN NOT NULL&lt;br&gt;servings_count INT NOT NULL&lt;br&gt;cooking_time_min INT NOT NULL&lt;br&gt;total_weight_g DOUBLE PRECISION NOT NULL&lt;br&gt;total_calories DOUBLE PRECISION NOT NULL&lt;br&gt;total_protein DOUBLE PRECISION NOT NULL&lt;br&gt;total_fat DOUBLE PRECISION NOT NULL&lt;br&gt;total_carbs DOUBLE PRECISION NOT NULL&lt;br&gt;total_fiber DOUBLE PRECISION" vertex="1">
+          <mxGeometry height="280" width="350" x="440" y="460" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_diary" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;diary_entries&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;user_id BIGINT NOT NULL (FK)&lt;br&gt;date_iso VARCHAR(10) NOT NULL&lt;br&gt;time_hh_mm VARCHAR(5) NOT NULL&lt;br&gt;meal_type VARCHAR(20) NOT NULL CHECK (...)&lt;br&gt;item_type VARCHAR(20) NOT NULL CHECK (PRODUCT|RECIPE|QUICK)&lt;br&gt;product_id BIGINT&lt;br&gt;recipe_id BIGINT&lt;br&gt;item_name VARCHAR(160) NOT NULL&lt;br&gt;weight_grams DOUBLE PRECISION NOT NULL&lt;br&gt;calories DOUBLE PRECISION NOT NULL&lt;br&gt;protein DOUBLE PRECISION NOT NULL&lt;br&gt;fat DOUBLE PRECISION NOT NULL&lt;br&gt;carbs DOUBLE PRECISION NOT NULL&lt;br&gt;fiber DOUBLE PRECISION" vertex="1">
+          <mxGeometry height="300" width="410" x="440" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_users" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;users&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;email VARCHAR(150) NOT NULL UNIQUE&lt;br&gt;password_hash VARCHAR(255) NOT NULL&lt;br&gt;full_name VARCHAR(120) NOT NULL&lt;br&gt;role VARCHAR(20) NOT NULL&lt;br&gt;gender VARCHAR(20) NOT NULL&lt;br&gt;birth_date_iso VARCHAR(10) NOT NULL&lt;br&gt;height_cm INT NOT NULL&lt;br&gt;weight_kg DOUBLE PRECISION NOT NULL&lt;br&gt;target_weight_kg DOUBLE PRECISION NOT NULL&lt;br&gt;goal VARCHAR(30) NOT NULL&lt;br&gt;activity_level VARCHAR(30) NOT NULL&lt;br&gt;daily_calories_target INT NOT NULL&lt;br&gt;protein_target_g INT NOT NULL&lt;br&gt;fat_target_g INT NOT NULL&lt;br&gt;carbs_target_g INT NOT NULL&lt;br&gt;water_target_ml INT NOT NULL&lt;br&gt;meal_distribution_spec VARCHAR(150) NOT NULL&lt;br&gt;onboarding_completed BOOLEAN NOT NULL&lt;br&gt;is_active BOOLEAN NOT NULL&lt;br&gt;email_digest_enabled BOOLEAN NOT NULL&lt;br&gt;notification_prefs_spec VARCHAR(1000)&lt;br&gt;created_at_iso VARCHAR(10) NOT NULL" vertex="1">
+          <mxGeometry height="410" width="360" x="920" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_water" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;water_logs&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;user_id BIGINT NOT NULL (FK)&lt;br&gt;date_iso VARCHAR(10) NOT NULL&lt;br&gt;amount_ml INT NOT NULL&lt;br&gt;time_hh_mm VARCHAR(5) NOT NULL" vertex="1">
+          <mxGeometry height="130" width="320" x="1360" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_activity" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;activity_logs&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;user_id BIGINT NOT NULL (FK)&lt;br&gt;date_iso VARCHAR(10) NOT NULL&lt;br&gt;time_hh_mm VARCHAR(5) NOT NULL&lt;br&gt;activity_type VARCHAR(30) NOT NULL CHECK (...)&lt;br&gt;title VARCHAR(140) NOT NULL&lt;br&gt;duration_min INT NOT NULL&lt;br&gt;calories_burned DOUBLE PRECISION NOT NULL" vertex="1">
+          <mxGeometry height="170" width="350" x="1360" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_measures" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;body_measurements&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;user_id BIGINT NOT NULL (FK)&lt;br&gt;date_iso VARCHAR(10) NOT NULL&lt;br&gt;weight_kg DOUBLE PRECISION NOT NULL&lt;br&gt;shoulders_cm DOUBLE PRECISION&lt;br&gt;chest_cm DOUBLE PRECISION&lt;br&gt;arms_cm DOUBLE PRECISION&lt;br&gt;waist_cm DOUBLE PRECISION&lt;br&gt;abdomen_cm DOUBLE PRECISION&lt;br&gt;hips_cm DOUBLE PRECISION&lt;br&gt;thigh_cm DOUBLE PRECISION" vertex="1">
+          <mxGeometry height="220" width="330" x="1360" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_notes" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;daily_notes&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;user_id BIGINT NOT NULL (FK)&lt;br&gt;date_iso VARCHAR(10) NOT NULL&lt;br&gt;sleep_hours DOUBLE PRECISION&lt;br&gt;energy_level INT&lt;br&gt;mood VARCHAR(30)&lt;br&gt;note_text VARCHAR(1000) NOT NULL&lt;br&gt;UNIQUE (user_id, date_iso)" vertex="1">
+          <mxGeometry height="204" width="330" x="1360" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="pt_fasting" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=left;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;b&gt;fasting_sessions&lt;/b&gt;&lt;hr&gt;id BIGSERIAL PRIMARY KEY&lt;br&gt;user_id BIGINT NOT NULL UNIQUE (FK)&lt;br&gt;protocol VARCHAR(16) NOT NULL&lt;br&gt;fasting_hours INT NOT NULL&lt;br&gt;eating_hours INT NOT NULL&lt;br&gt;is_active BOOLEAN NOT NULL&lt;br&gt;started_at_epoch_ms BIGINT" vertex="1">
+          <mxGeometry height="160" width="340" x="920" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="pr_cat_prod" edge="1" parent="1" source="pt_categories" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_products">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pr_cat_rec" edge="1" parent="1" source="pt_categories" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_recipes">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="400" y="100" />
+              <mxPoint x="400" y="520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pr_rec_ing" edge="1" parent="1" source="pt_recipes" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_recipe_ing">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pr_prod_ing" edge="1" parent="1" source="pt_products" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_recipe_ing">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pr_user_rec" edge="1" parent="1" source="pt_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_recipes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pr_user_diary" edge="1" parent="1" source="pt_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_diary">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="885" y="220" />
+              <mxPoint x="885" y="130" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pr_prod_diary" edge="1" parent="1" source="pt_products" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERzeroToOne;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_diary">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="420" y="290" />
+              <mxPoint x="420" y="170" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pr_rec_diary" edge="1" parent="1" source="pt_recipes" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERzeroToOne;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_diary">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pr_user_water" edge="1" parent="1" source="pt_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_water">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1320" y="200" />
+              <mxPoint x="1320" y="100" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pr_user_act" edge="1" parent="1" source="pt_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_activity">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pr_user_meas" edge="1" parent="1" source="pt_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_measures">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1320" y="440" />
+              <mxPoint x="1320" y="520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pr_user_notes" edge="1" parent="1" source="pt_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_notes">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1180" y="560" />
+              <mxPoint x="1320" y="560" />
+              <mxPoint x="1320" y="800" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pr_user_fast" edge="1" parent="1" source="pt_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERone;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="pt_fasting">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
