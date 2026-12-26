@@ -59,7 +59,7 @@ object SeedData {
             UserEntity(
                 email = "m.zonin@mail.ru",
                 passwordHash = PasswordHasher.sha256("User123"),
-                fullName = "Михаил Зонин",
+                fullName = "Максим Зонин",
                 role = UserRole.USER,
                 gender = Gender.MALE,
                 birthDateIso = "2003-02-05",
