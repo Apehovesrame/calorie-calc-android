@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
-import ru.zonin.caloriecalc.data.sensor.StepCounterCalculator
 
 class OpenFoodFactsAndStepsTest {
 
@@ -108,41 +107,5 @@ class OpenFoodFactsAndStepsTest {
         assertEquals("Пельмени \"Домашние\" (Мираторг)", parsedHits.first().name)
         assertEquals("Готовые блюда", parsedHits.first().categoryName)
         assertEquals("4640106724316", parsedHits.first().barcode)
-    }
-
-    @Test
-    fun stepCounterHandlesNewDaySameDayAndDeviceRebootCleanly() {
-        // 1. Смена даты сбрасывает базовую отметку и обнуляет шаги дня
-        val newDay = StepCounterCalculator.computeNormalizedSteps(
-            cumulativeSinceBoot = 15000f,
-            todayIso = "2026-12-01",
-            savedDateIso = "2026-11-30",
-            baselineSteps = 10000f,
-            savedTodaySteps = 4000
-        )
-        assertEquals("2026-12-01", newDay.dateIso)
-        assertEquals(15000f, newDay.nextBaselineSteps, 0.1f)
-        assertEquals(0, newDay.todaySteps)
-
-        // 2. Обычный рост шагов в пределах дня
-        val sameDay = StepCounterCalculator.computeNormalizedSteps(
-            cumulativeSinceBoot = 17450f,
-            todayIso = "2026-12-01",
-            savedDateIso = "2026-12-01",
-            baselineSteps = 15000f,
-            savedTodaySteps = 0
-        )
-        assertEquals(2450, sameDay.todaySteps)
-
-        // 3. Перезагрузка телефона: аппаратный счётчик обнулился до 120, но 2450 шагов уже сохранено
-        val afterReboot = StepCounterCalculator.computeNormalizedSteps(
-            cumulativeSinceBoot = 120f,
-            todayIso = "2026-12-01",
-            savedDateIso = "2026-12-01",
-            baselineSteps = 15000f,
-            savedTodaySteps = 2450
-        )
-        assertEquals(2570, afterReboot.todaySteps)
-        assertEquals(-2450f, afterReboot.nextBaselineSteps, 0.1f)
     }
 }

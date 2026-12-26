@@ -15,10 +15,8 @@ import ru.zonin.caloriecalc.data.local.dao.HealthTrackingDao
 import ru.zonin.caloriecalc.data.local.dao.ProductDao
 import ru.zonin.caloriecalc.data.local.dao.RecipeDao
 import ru.zonin.caloriecalc.data.local.dao.UserDao
-import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
-import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
@@ -29,8 +27,8 @@ import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
 /**
  * Локальная база данных Room (SQLite) приложения CalorieCalc.
  *
- * Реализует реляционную схему продуктов, рецептов, дневника питания, замеров
- * и пользователей с внешними ключами и индексами, зеркальную PostgreSQL-схеме Spring-сервера.
+ * Реализует реляционную схему продуктов, рецептов, дневника питания, водного баланса, замеров тела
+ * и пользователей с внешними ключами и индексами.
  */
 @Database(
     entities = [
@@ -41,11 +39,9 @@ import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
         RecipeIngredientEntity::class,
         DiaryEntryEntity::class,
         WaterLogEntity::class,
-        BodyMeasurementEntity::class,
-        ActivityLogEntity::class,
-        DailyNoteEntity::class
+        BodyMeasurementEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -107,6 +103,13 @@ abstract class CalorieDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS activity_logs")
+                db.execSQL("DROP TABLE IF EXISTS daily_notes")
+            }
+        }
+
         /** Возвращает потокобезопасный синглтон базы данных. */
         fun getInstance(context: Context): CalorieDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -115,7 +118,8 @@ abstract class CalorieDatabase : RoomDatabase() {
                     CalorieDatabase::class.java,
                     "calorie_calc.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }
             }

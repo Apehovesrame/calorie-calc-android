@@ -7,7 +7,6 @@ import ru.zonin.caloriecalc.domain.model.ActivityLevel
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
-import ru.zonin.caloriecalc.domain.model.WorkoutType
 import java.time.LocalDate
 
 /**
@@ -137,47 +136,6 @@ class NutritionCalculatorTest {
     }
 
     @Test
-    fun `activityCalories dailyNutritionScore streakDays and forecast compute accurately`() {
-        val burned = NutritionCalculator.calculateActivityCalories(WorkoutType.RUNNING, 30, 80.0)
-        assertEquals(340.0, burned, 0.5)
-
-        val perfectScore = NutritionCalculator.calculateDailyNutritionScore(
-            consumedCalories = 2000.0,
-            targetCalories = 2000,
-            burnedCalories = 0.0,
-            proteinG = 140.0,
-            proteinTargetG = 140,
-            fatG = 65.0,
-            fatTargetG = 65,
-            carbsG = 220.0,
-            carbsTargetG = 220,
-            fiberG = 30.0,
-            waterMl = 2000,
-            waterTargetMl = 2000,
-            hasEntries = true
-        )
-        assertEquals(100, perfectScore.score)
-        assertEquals("Отлично", perfectScore.label)
-
-        val today = LocalDate.of(2026, 11, 30)
-        val streak = NutritionCalculator.calculateStreakDays(
-            setOf(today.toString(), today.minusDays(1).toString(), today.minusDays(2).toString()),
-            today
-        )
-        assertEquals(3, streak)
-
-        val forecast = NutritionCalculator.calculateGoalForecast(
-            currentWeightKg = 80.0,
-            targetWeightKg = 75.0,
-            tdeeKcal = 2400,
-            loggedDayNetCalories = listOf(1700.0, 1800.0, 1750.0),
-            referenceDate = today
-        )
-        assertTrue((forecast.daysToGoal ?: 0) > 0)
-        assertTrue(forecast.forecastDateIso != null)
-    }
-
-    @Test
     fun `rebalanceOnMealToggle and manual edit always maintain sum of 100`() {
         val defaults = NutritionCalculator.defaultMealDistribution()
         assertEquals(100, defaults.values.sum())
@@ -204,25 +162,6 @@ class NutritionCalculatorTest {
         assertEquals(40, distAfterReenable[MealType.LUNCH])
         assertEquals(20, distAfterReenable[MealType.DINNER])
         assertEquals(10, distAfterReenable[MealType.SNACK])
-
-        // Подключаем 5-й и 6-й приёмы пищи — сумма остаётся 100%
-        val (fiveMeals, distFive) = NutritionCalculator.rebalanceOnMealToggle(
-            enabledMeals = afterReenable,
-            toggledMeal = MealType.SECOND_BREAKFAST,
-            enabled = true,
-            currentDistribution = distAfterReenable
-        )
-        assertEquals(5, fiveMeals.size)
-        assertEquals(100, distFive.values.sum())
-
-        val (sixMeals, distSix) = NutritionCalculator.rebalanceOnMealToggle(
-            enabledMeals = fiveMeals,
-            toggledMeal = MealType.AFTERNOON_SNACK,
-            enabled = true,
-            currentDistribution = distFive
-        )
-        assertEquals(6, sixMeals.size)
-        assertEquals(100, distSix.values.sum())
 
         val (_, distManual) = NutritionCalculator.rebalanceOnMealPercentEdit(
             editedMeal = MealType.BREAKFAST,

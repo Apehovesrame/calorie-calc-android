@@ -22,10 +22,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
@@ -96,9 +94,6 @@ fun HistoryAnalyticsScreen(
     ) -> Unit,
     onDeleteMeasurement: (Long) -> Unit,
     onGenerateReport: (isPdf: Boolean) -> Unit,
-    onDownloadServerExcel: () -> Unit = {},
-    onDownloadServerPdf: () -> Unit = {},
-    onSendServerEmailDigest: () -> Unit = {},
     requestedSubTab: Int? = null,
     onConsumeRequestedSubTab: () -> Unit = {}
 ) {
@@ -464,70 +459,6 @@ fun HistoryAnalyticsScreen(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text("Открыть / Поделиться")
                                     }
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.CloudDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Интеграция с Spring Boot (PostgreSQL)", style = MaterialTheme.typography.titleMedium)
-                                }
-                                Text(
-                                    "Выгрузка серверных отчётов .xlsx (Apache POI) и .pdf из базы PostgreSQL, а также отправка суточной сводки на e-mail.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Button(
-                                        onClick = onDownloadServerExcel,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("export_server_xlsx_button"),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.TableChart, contentDescription = null)
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Серверный Excel (.xlsx)")
-                                    }
-                                    OutlinedButton(
-                                        onClick = onDownloadServerPdf,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("export_server_pdf_button"),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null)
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Серверный PDF")
-                                    }
-                                }
-                                OutlinedButton(
-                                    onClick = onSendServerEmailDigest,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("send_email_digest_button"),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Email, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Сводка на e-mail (Spring)")
                                 }
                             }
                         }

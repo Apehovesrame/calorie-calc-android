@@ -150,10 +150,7 @@ fun CalorieCalcApp(
                 errorMessage = session.authError,
                 onLogin = { email, pass -> appViewModel.login(email, pass) },
                 onRegister = { name, email, pass -> appViewModel.register(name, email, pass) },
-                onQuickDemoLogin = { role -> appViewModel.quickDemoLogin(role) },
-                dataSourceMode = session.settings.dataSourceMode,
-                springBaseUrl = session.settings.springBaseUrl,
-                onSelectDataSource = { mode, url -> appViewModel.setDataSourceConfig(mode, url) }
+                onQuickDemoLogin = { role -> appViewModel.quickDemoLogin(role) }
             )
             return@CalorieCalcTheme
         }
@@ -247,18 +244,12 @@ fun CalorieCalcApp(
                                     isWideLayout = isWideLayout,
                                     themeMode = session.settings.themeMode,
                                     diarySettings = session.settings.diarySettings,
-                                    fastingState = session.settings.fastingState,
-                                    stepCounter = session.settings.stepCounter,
                                     currentMealDistribution = repository.parseMealDistribution(currentUser.mealDistributionSpec),
                                     onSetThemeMode = { appViewModel.setThemeMode(it) },
                                     onUpdateDiarySettings = { appViewModel.updateDiarySettings(it) },
                                     onUpdateMealDistribution = { dist ->
                                         appViewModel.updateMealDistribution(currentUser.id, dist)
                                     },
-                                    onUpdateFastingState = { appViewModel.updateFastingState(it) },
-                                    onAddManualSteps = { appViewModel.addManualSteps(it) },
-                                    onSetDailyStepGoal = { appViewModel.setDailyStepGoal(it) },
-                                    onLookupBarcode = { barcode -> repository.lookupProductByBarcode(barcode) },
                                     onSearchExternalFood = { q -> repository.searchOpenFoodFacts(q) },
                                     onImportExternalFood = { ext -> repository.importExternalProduct(ext) },
                                     onToggleFavoriteProduct = { prodId -> catalogViewModel.toggleFavoriteProduct(prodId) },
@@ -283,18 +274,6 @@ fun CalorieCalcApp(
                                     onAddQuickCalories = { meal, name, cal, p, f, c, fib, weight, saveAsFav ->
                                         diaryViewModel.addQuickCaloriesToMeal(meal, name, cal, p, f, c, fib, weight, saveAsFav)
                                     },
-                                    onCopyMealOrEntryToTargets = { sourceMeal, targetMeal, dates, entry, deleteSrc ->
-                                        diaryViewModel.copyMealOrEntryToTargets(sourceMeal, targetMeal, dates, entry, deleteSrc)
-                                    },
-                                    onAddActivity = { type, title, min, intensity, manualKcal ->
-                                        diaryViewModel.addActivity(type, title, min, manualKcal, intensity)
-                                    },
-                                    onDeleteActivity = { diaryViewModel.deleteActivity(it) },
-                                    onSaveDailyNote = { sleep, energy, mood, text ->
-                                        diaryViewModel.saveDailyNote(sleep, energy, mood, text)
-                                    },
-                                    onDeleteDailyNote = { diaryViewModel.deleteDailyNote() },
-                                    onSaveSleep = { hours -> diaryViewModel.saveSleep(hours) },
                                     onUpdateEntryWeight = { entry, grams ->
                                         diaryViewModel.updateEntryWeight(entry, grams)
                                     },
@@ -324,9 +303,6 @@ fun CalorieCalcApp(
                                     },
                                     onDeleteMeasurement = { analyticsViewModel.deleteMeasurement(it) },
                                     onGenerateReport = { isPdf -> analyticsViewModel.generateReport(isPdf) },
-                                    onDownloadServerExcel = { analyticsViewModel.downloadServerReport("xlsx") },
-                                    onDownloadServerPdf = { analyticsViewModel.downloadServerReport("pdf") },
-                                    onSendServerEmailDigest = { analyticsViewModel.sendServerEmailDigest() },
                                     requestedSubTab = requestedHistorySubTab,
                                     onConsumeRequestedSubTab = { requestedHistorySubTab = null }
                                 )
@@ -365,7 +341,6 @@ fun CalorieCalcApp(
                                     onAddRecipeToMeal = { meal, rec, grams ->
                                         diaryViewModel.addRecipeToMeal(meal, rec, grams)
                                     },
-                                    onLookupBarcode = { barcode -> repository.lookupProductByBarcode(barcode) },
                                     onSearchExternalFood = { q -> repository.searchOpenFoodFacts(q) },
                                     onImportExternalFood = { ext -> repository.importExternalProduct(ext) }
                                 )
@@ -407,11 +382,6 @@ fun CalorieCalcApp(
                                     onUpdateNotifications = { appViewModel.updateNotifications(it) },
                                     onSendTestNotification = { appViewModel.sendTestReminderNotification() },
                                     onOpenGuide = { showGuideSheet = true },
-                                    onSetDataSourceConfig = { mode, url ->
-                                        appViewModel.setDataSourceConfig(mode, url)
-                                    },
-                                    onTestSpringConnection = { url -> appViewModel.testSpringConnection(url) },
-                                    onSyncSpringData = { appViewModel.syncSpringData() },
                                     onLogout = { appViewModel.logout() },
                                     onDeleteAccount = { appViewModel.deleteAccount(currentUser.id) }
                                 )

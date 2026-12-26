@@ -16,13 +16,11 @@ import kotlinx.coroutines.launch
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.preferences.AppSettings
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
-import ru.zonin.caloriecalc.data.preferences.FastingState
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import ru.zonin.caloriecalc.data.repository.CalorieRepository
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.model.ActivityLevel
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
-import ru.zonin.caloriecalc.domain.model.DataSourceMode
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
@@ -44,7 +42,7 @@ data class SessionUiState(
 
 /**
  * ViewModel управления авторизацией, мини-опросом пользователя, нормами ККБЖУ,
- * темой оформления и настройками подключения к Spring Boot API.
+ * темой оформления, настройками дневника и уведомлениями.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(
@@ -94,7 +92,7 @@ class AppViewModel(
         viewModelScope.launch {
             repository.ensureSeeded()
             val settings = repository.settingsFlow.first()
-            reminderScheduler?.syncSchedules(settings.notifications)
+            reminderScheduler?.syncSchedules(settings.notifications, settings.diarySettings.visibleMeals)
             isInitialized.value = true
         }
     }
@@ -264,54 +262,6 @@ class AppViewModel(
                     repository.updateNotifications(updatedNotif)
                 }
                 reminderScheduler?.syncSchedules(updatedNotif, diarySettings.visibleMeals)
-            }
-        }
-    }
-
-    fun updateFastingState(state: FastingState) {
-        viewModelScope.launch {
-            repository.setFastingState(state)
-            statusMessage.value = if (state.active) {
-                "Интервальное голодание ${state.protocol} запущено"
-            } else {
-                "Интервал голодания завершён"
-            }
-        }
-    }
-
-    fun addManualSteps(delta: Int) {
-        viewModelScope.launch {
-            repository.addManualSteps(delta)
-        }
-    }
-
-    fun setDailyStepGoal(goalSteps: Int) {
-        viewModelScope.launch {
-            repository.setDailyStepGoal(goalSteps)
-            statusMessage.value = "Цель по шагам: $goalSteps"
-        }
-    }
-
-    fun setDataSourceConfig(mode: DataSourceMode, baseUrl: String) {
-        viewModelScope.launch {
-            repository.setDataSourceConfig(mode, baseUrl)
-            statusMessage.value = "Режим данных: ${mode.displayName}"
-        }
-    }
-
-    fun testSpringConnection(baseUrl: String) {
-        viewModelScope.launch {
-            val result = repository.testSpringBackendConnection(baseUrl)
-            statusMessage.value = result.getOrElse {
-                "Сервер Spring недоступен (${it.localizedMessage ?: "нет соединения"}). Работает локальная SQL БД."
-            }
-        }
-    }
-
-    fun syncSpringData() {
-        viewModelScope.launch {
-            statusMessage.value = repository.syncSpringData().getOrElse {
-                it.message ?: "Не удалось выполнить синхронизацию с Spring Boot"
             }
         }
     }

@@ -9,10 +9,8 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
-import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
-import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DailyNutritionRow
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
@@ -334,43 +332,6 @@ interface HealthTrackingDao {
 
     @Query("DELETE FROM body_measurements WHERE user_id = :userId")
     suspend fun deleteMeasurementsForUser(userId: Long)
-
-    // --- Активность ---
-
-    @Query("SELECT * FROM activity_logs WHERE user_id = :userId AND date_iso = :dateIso ORDER BY id DESC")
-    fun observeActivitiesForDate(userId: Long, dateIso: String): Flow<List<ActivityLogEntity>>
-
-    @Query("SELECT * FROM activity_logs WHERE user_id = :userId AND date_iso BETWEEN :startDateIso AND :endDateIso ORDER BY date_iso DESC, id DESC")
-    fun observeActivitiesInRange(userId: Long, startDateIso: String, endDateIso: String): Flow<List<ActivityLogEntity>>
-
-    @Query("SELECT * FROM activity_logs WHERE id = :id LIMIT 1")
-    suspend fun getActivityById(id: Long): ActivityLogEntity?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertActivity(activity: ActivityLogEntity): Long
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertActivities(activities: List<ActivityLogEntity>)
-
-    @Query("DELETE FROM activity_logs WHERE id = :id")
-    suspend fun deleteActivityById(id: Long)
-
-    @Query("DELETE FROM activity_logs WHERE user_id = :userId AND date_iso = :dateIso")
-    suspend fun deleteActivitiesForDate(userId: Long, dateIso: String)
-
-    // --- Заметки за день ---
-
-    @Query("SELECT * FROM daily_notes WHERE user_id = :userId AND date_iso = :dateIso LIMIT 1")
-    fun observeDailyNoteForDate(userId: Long, dateIso: String): Flow<DailyNoteEntity?>
-
-    @Query("SELECT * FROM daily_notes WHERE user_id = :userId AND date_iso = :dateIso LIMIT 1")
-    suspend fun getDailyNoteForDate(userId: Long, dateIso: String): DailyNoteEntity?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertDailyNote(note: DailyNoteEntity): Long
-
-    @Query("DELETE FROM daily_notes WHERE user_id = :userId AND date_iso = :dateIso")
-    suspend fun deleteDailyNoteForDate(userId: Long, dateIso: String)
 }
 
 /**

@@ -192,45 +192,11 @@ fun DiarySettingsSheet(
                         }
                     )
                     SettingsTogglePillRow(
-                        title = "Стрик, индекс дня и прогноз цели",
-                        subtitle = "Серия дней без пропусков, балл 0–100 и прогноз веса",
-                        checked = diarySettings.showInsightsBar,
-                        onCheckedChange = {
-                            onUpdateDiarySettings(diarySettings.copy(showInsightsBar = it))
-                        }
-                    )
-                    SettingsTogglePillRow(
                         title = "Лента дней недели",
                         subtitle = "Быстрый календарь из 7 дней под датой",
                         checked = diarySettings.showWeekStrip,
                         onCheckedChange = {
                             onUpdateDiarySettings(diarySettings.copy(showWeekStrip = it))
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    SettingsSectionTitle("Карточка «Активность»")
-                    SettingsTogglePillRow(
-                        title = "Активность (ккал)",
-                        subtitle = "Строка сожжённых калорий и тренировок",
-                        checked = diarySettings.showActivityKcalRow,
-                        onCheckedChange = {
-                            onUpdateDiarySettings(diarySettings.copy(showActivityKcalRow = it))
-                        }
-                    )
-                    SettingsTogglePillRow(
-                        title = "Шаги",
-                        subtitle = "Встроенный шагомер (TYPE_STEP_COUNTER) и цель шагов",
-                        checked = diarySettings.showStepCounter,
-                        onCheckedChange = {
-                            onUpdateDiarySettings(diarySettings.copy(showStepCounter = it))
-                        }
-                    )
-                    SettingsTogglePillRow(
-                        title = "Сон",
-                        subtitle = "Продолжительность сна за выбранный день",
-                        checked = diarySettings.showSleepTracker,
-                        onCheckedChange = {
-                            onUpdateDiarySettings(diarySettings.copy(showSleepTracker = it))
                         }
                     )
                 }
@@ -242,30 +208,6 @@ fun DiarySettingsSheet(
                         checked = diarySettings.showWaterTracker,
                         onCheckedChange = {
                             onUpdateDiarySettings(diarySettings.copy(showWaterTracker = it))
-                        }
-                    )
-                    SettingsTogglePillRow(
-                        title = "Активность",
-                        subtitle = "Учёт тренировок, шагов и продолжительности сна",
-                        checked = diarySettings.showActivityTracker,
-                        onCheckedChange = {
-                            onUpdateDiarySettings(diarySettings.copy(showActivityTracker = it))
-                        }
-                    )
-                    SettingsTogglePillRow(
-                        title = "Заметки и самочувствие",
-                        subtitle = "Настроение, самочувствие и комментарий к дню",
-                        checked = diarySettings.showDailyNote,
-                        onCheckedChange = {
-                            onUpdateDiarySettings(diarySettings.copy(showDailyNote = it))
-                        }
-                    )
-                    SettingsTogglePillRow(
-                        title = "Интервальное голодание",
-                        subtitle = "Таймер 16:8 / 14:10 / 20:4 с прогресс-кольцом и окном питания",
-                        checked = diarySettings.showFastingTracker,
-                        onCheckedChange = {
-                            onUpdateDiarySettings(diarySettings.copy(showFastingTracker = it))
                         }
                     )
                     SettingsTogglePillRow(

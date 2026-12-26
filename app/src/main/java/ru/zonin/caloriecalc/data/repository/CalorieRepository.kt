@@ -7,10 +7,8 @@ import ru.zonin.caloriecalc.data.export.ReportExporter
 import ru.zonin.caloriecalc.data.local.CalorieDatabase
 import ru.zonin.caloriecalc.data.local.PasswordHasher
 import ru.zonin.caloriecalc.data.local.SeedData
-import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
-import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DailyNutritionRow
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
@@ -24,26 +22,19 @@ import ru.zonin.caloriecalc.data.local.entity.WaterLogEntity
 import ru.zonin.caloriecalc.data.preferences.AppPreferences
 import ru.zonin.caloriecalc.data.preferences.AppSettings
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
-import ru.zonin.caloriecalc.data.preferences.FastingState
 import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
-import ru.zonin.caloriecalc.data.remote.NotificationStatusDto
 import ru.zonin.caloriecalc.data.remote.OpenFoodFactsClient
 import ru.zonin.caloriecalc.data.remote.OpenFoodFactsProduct
-import ru.zonin.caloriecalc.data.remote.RetrofitProvider
-import ru.zonin.caloriecalc.data.remote.SpringBackendSyncClient
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.calculator.NutritionSummary
 import ru.zonin.caloriecalc.domain.model.ActivityLevel
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.CategoryType
-import ru.zonin.caloriecalc.domain.model.DataSourceMode
 import ru.zonin.caloriecalc.domain.model.DiaryItemType
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
-import ru.zonin.caloriecalc.domain.model.WorkoutIntensity
-import ru.zonin.caloriecalc.domain.model.WorkoutType
 import kotlin.math.roundToInt
 import java.io.File
 import java.time.LocalDate
@@ -74,7 +65,7 @@ data class SqlQueryResult(
  * Единый репозиторий данных приложения CalorieCalc.
  *
  * Инкапсулирует работу с локальной базой Room (SQLite), настройками DataStore,
- * экспортом PDF/CSV-отчётов и заделом под интеграцию с Spring Boot REST API (PostgreSQL).
+ * поиском продуктов в Open Food Facts и экспортом локальных PDF/CSV-отчётов.
  */
 class CalorieRepository(
     private val database: CalorieDatabase,
@@ -89,7 +80,6 @@ class CalorieRepository(
     private val diaryDao = database.diaryDao()
     private val trackingDao = database.healthTrackingDao()
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-    private val springSync = SpringBackendSyncClient(database, preferences)
 
     val settingsFlow: Flow<AppSettings> = preferences.settingsFlow
 
@@ -106,10 +96,6 @@ class CalorieRepository(
     fun observeAllUsers(): Flow<List<UserEntity>> = userDao.observeAllUsers()
 
     suspend fun login(email: String, password: String): Result<UserEntity> {
-        val settings = preferences.settingsFlow.first()
-        if (settings.dataSourceMode == DataSourceMode.REMOTE_SPRING) {
-            return springSync.loginRemote(email, password)
-        }
         val user = userDao.findByEmail(email.trim())
             ?: return Result.failure(IllegalArgumentException("Пользователь с таким email не найден"))
         if (!user.isActive) {
@@ -118,33 +104,22 @@ class CalorieRepository(
         if (user.passwordHash != PasswordHasher.sha256(password)) {
             return Result.failure(IllegalArgumentException("Неверный пароль"))
         }
-        preferences.setAuthToken(null)
         preferences.setCurrentUserId(user.id)
         return Result.success(user)
     }
 
     suspend fun quickDemoLogin(role: UserRole): Result<UserEntity> {
-        val settings = preferences.settingsFlow.first()
         val email = if (role == UserRole.ADMIN) "admin@caloriecalc.ru" else "m.zonin@mail.ru"
-        if (settings.dataSourceMode == DataSourceMode.REMOTE_SPRING) {
-            val demoPass = if (role == UserRole.ADMIN) "Admin123" else "User123"
-            return springSync.loginRemote(email, demoPass)
-        }
         val user = userDao.findByEmail(email)
             ?: return Result.failure(IllegalStateException("Демо-пользователь не найден"))
         if (!user.isActive) {
             userDao.updateUserRoleAndStatus(user.id, user.role, isActive = true)
         }
-        preferences.setAuthToken(null)
         preferences.setCurrentUserId(user.id)
         return Result.success(user)
     }
 
     suspend fun register(email: String, password: String, fullName: String): Result<UserEntity> {
-        val settings = preferences.settingsFlow.first()
-        if (settings.dataSourceMode == DataSourceMode.REMOTE_SPRING) {
-            return springSync.registerRemote(email, password, fullName)
-        }
         val cleanEmail = email.trim()
         if (userDao.findByEmail(cleanEmail) != null) {
             return Result.failure(IllegalArgumentException("Email уже зарегистрирован"))
@@ -160,19 +135,16 @@ class CalorieRepository(
         )
         val id = userDao.insertUser(newUser)
         val created = newUser.copy(id = id)
-        preferences.setAuthToken(null)
         preferences.setCurrentUserId(id)
         return Result.success(created)
     }
 
     suspend fun logout() {
-        preferences.setAuthToken(null)
         preferences.setCurrentUserId(null)
     }
 
     suspend fun deleteAccount(userId: Long) {
         userDao.deleteUserById(userId)
-        preferences.setAuthToken(null)
         preferences.setCurrentUserId(null)
     }
 
@@ -219,7 +191,6 @@ class CalorieRepository(
                 weightKg = weightKg
             )
         )
-        springSync.pushProfileUpdate(updated, recalculateTargets = true)
         return updated
     }
 
@@ -284,7 +255,6 @@ class CalorieRepository(
                 )
             )
         }
-        springSync.pushProfileUpdate(updated, recalculateTargets = recalculateTargets)
         return updated
     }
 
@@ -306,14 +276,12 @@ class CalorieRepository(
                 waterTargetMl = waterTargetMl
             )
         )
-        springSync.pushMacroTargets(caloriesTarget, proteinTargetG, fatTargetG, carbsTargetG, waterTargetMl)
     }
 
     suspend fun updateMealDistribution(userId: Long, distribution: Map<MealType, Int>) {
         val existing = userDao.findById(userId) ?: return
         val spec = MealType.entries.joinToString(",") { "${it.name}:${distribution[it] ?: it.defaultPercent}" }
         userDao.updateUser(existing.copy(mealDistributionSpec = spec))
-        springSync.pushMealDistribution(distribution)
     }
 
     fun parseMealDistribution(spec: String): Map<MealType, Int> {
@@ -335,33 +303,8 @@ class CalorieRepository(
     suspend fun updateDiarySettings(diarySettings: DiarySettings) =
         preferences.updateDiarySettings(diarySettings)
 
-    suspend fun setFastingState(state: FastingState) {
-        preferences.setFastingState(state)
-        springSync.pushFastingState(state)
-    }
-
-    suspend fun addManualSteps(delta: Int) {
-        val current = preferences.settingsFlow.first().stepCounter
-        val todayIso = LocalDate.now().toString()
-        val baseToday = if (current.dateIso == todayIso) current.todaySteps else 0
-        val nextToday = (baseToday + delta).coerceIn(0, 150_000)
-        val newBaseline = if (current.baselineSteps >= 0f && current.dateIso == todayIso) {
-            current.baselineSteps - (nextToday - baseToday).toFloat()
-        } else {
-            current.baselineSteps
-        }
-        preferences.updateStepCounterState(todayIso, newBaseline, nextToday)
-    }
-
-    suspend fun setDailyStepGoal(goalSteps: Int) =
-        preferences.setDailyStepGoal(goalSteps)
-
-    suspend fun setDataSourceConfig(mode: DataSourceMode, baseUrl: String) =
-        preferences.setDataSourceConfig(mode, baseUrl)
-
     suspend fun updateNotifications(notifications: NotificationPreferences) {
         preferences.updateNotifications(notifications)
-        springSync.pushNotifications(notifications)
     }
 
     suspend fun toggleFavoriteProduct(productId: Long) =
@@ -369,23 +312,6 @@ class CalorieRepository(
 
     suspend fun recordRecentProduct(productId: Long) =
         preferences.recordRecentIngredient(productId)
-
-    /** Проверяет доступность Spring Boot REST API по заданному URL. */
-    suspend fun testSpringBackendConnection(baseUrl: String): Result<String> {
-        return runCatching {
-            val api = RetrofitProvider.createApi(baseUrl)
-            val response = api.getProducts()
-            if (response.isSuccessful) {
-                val count = response.body()?.size ?: 0
-                "Сервер Spring доступен (HTTP ${response.code()}, продуктов в БД: $count)"
-            } else {
-                "Сервер ответил со статусом HTTP ${response.code()}"
-            }
-        }
-    }
-
-    /** Принудительно загружает справочники, рецепты и записи с Spring Boot сервера в локальный кэш. */
-    suspend fun syncSpringData(): Result<String> = springSync.syncAllFromServer()
 
     // --- Категории и продукты ---
 
@@ -396,26 +322,18 @@ class CalorieRepository(
         productDao.observeProducts(query, categoryId)
 
     suspend fun saveProduct(product: ProductEntity): Long {
-        val id = productDao.insertProduct(product)
-        springSync.pushAdminSaveProduct(previousName = null, product = product.copy(id = id))
-        return id
+        return productDao.insertProduct(product)
     }
 
     suspend fun updateProduct(product: ProductEntity) {
-        val previousName = productDao.getById(product.id)?.name
         productDao.updateProduct(product)
-        springSync.pushAdminSaveProduct(previousName = previousName ?: product.name, product = product)
     }
 
     suspend fun deleteProduct(productId: Long) {
-        val productName = productDao.getById(productId)?.name
         productDao.deleteProductById(productId)
         val settings = preferences.settingsFlow.first()
         if (productId in settings.favoriteProductIds) {
             preferences.toggleFavoriteProduct(productId)
-        }
-        if (!productName.isNullOrBlank()) {
-            springSync.pushAdminDeleteProduct(productName)
         }
     }
 
@@ -430,7 +348,6 @@ class CalorieRepository(
         if (productId in settings.favoriteProductIds) {
             preferences.toggleFavoriteProduct(productId)
         }
-        springSync.pushDeleteUserProduct(existing.name, isAdmin)
         return Result.success("Продукт «${existing.name}» удалён")
     }
 
@@ -491,51 +408,11 @@ class CalorieRepository(
         if (saved.id !in settings.favoriteProductIds) {
             preferences.toggleFavoriteProduct(saved.id)
         }
-        springSync.pushCreateUserProduct(saved)
         return saved
     }
 
     suspend fun addCategory(name: String, type: CategoryType): Long {
-        val id = categoryDao.insertCategory(CategoryEntity(name = name.trim(), type = type))
-        springSync.pushAdminCategory(name, type)
-        return id
-    }
-
-    /**
-     * Ищет продукт по штрихкоду в локальной Room БД, при отсутствии проверяет Spring API
-     * и бесплатный открытый справочник Open Food Facts, после чего кэширует найденный продукт локально.
-     */
-    suspend fun lookupProductByBarcode(rawBarcode: String): Result<ProductEntity> {
-        val clean = rawBarcode.trim().filter { it.isLetterOrDigit() }
-        if (clean.length < 4) {
-            return Result.failure(IllegalArgumentException("Укажите корректный штрихкод (от 4 символов)"))
-        }
-        productDao.findByBarcode(clean)?.let { return Result.success(it) }
-
-        springSync.fetchRemoteBarcodeProduct(clean)?.let { dto ->
-            val catId = resolveOrCreateProductCategoryId(dto.categoryName)
-            val entity = ProductEntity(
-                name = dto.name,
-                categoryId = catId,
-                caloriesPer100g = dto.caloriesPer100g,
-                proteinPer100g = dto.proteinPer100g,
-                fatPer100g = dto.fatPer100g,
-                carbsPer100g = dto.carbsPer100g,
-                fiberPer100g = dto.fiberPer100g,
-                defaultServingG = dto.defaultServingG.coerceIn(1, 2000),
-                barcode = clean,
-                isVerified = true
-            )
-            val id = productDao.insertProduct(entity)
-            return Result.success(entity.copy(id = id))
-        }
-
-        val off = OpenFoodFactsClient.fetchByBarcode(clean)
-            ?: return Result.failure(
-                IllegalStateException("Продукт со штрихкодом $clean не найден ни в базе, ни в Open Food Facts")
-            )
-
-        return Result.success(upsertImportedExternalProduct(off, barcodeOverride = clean))
+        return categoryDao.insertCategory(CategoryEntity(name = name.trim(), type = type))
     }
 
     /** Ищет продукты по названию во внешней базе Open Food Facts. */
@@ -553,7 +430,7 @@ class CalorieRepository(
         }
     }
 
-    /** Сохраняет найденный в Open Food Facts продукт в локальный справочник Room и на сервер Spring. */
+    /** Сохраняет найденный в Open Food Facts продукт в локальный справочник Room. */
     suspend fun importExternalProduct(ext: OpenFoodFactsProduct): Result<ProductEntity> {
         return runCatching { upsertImportedExternalProduct(ext) }
     }
@@ -572,10 +449,9 @@ class CalorieRepository(
     }
 
     private suspend fun upsertImportedExternalProduct(
-        ext: OpenFoodFactsProduct,
-        barcodeOverride: String? = null
+        ext: OpenFoodFactsProduct
     ): ProductEntity {
-        val cleanBarcode = (barcodeOverride ?: ext.barcode).trim().takeIf { it.isNotEmpty() }
+        val cleanBarcode = ext.barcode.trim().takeIf { it.isNotEmpty() }
         if (cleanBarcode != null) {
             productDao.findByBarcode(cleanBarcode)?.let { return it }
         }
@@ -584,7 +460,6 @@ class CalorieRepository(
             if (cleanBarcode != null && existing.barcode.isNullOrBlank()) {
                 val updated = existing.copy(barcode = cleanBarcode)
                 productDao.updateProduct(updated)
-                springSync.pushImportBarcodeProduct(updated)
                 return updated
             }
             return existing
@@ -604,9 +479,7 @@ class CalorieRepository(
             isVerified = false
         )
         val insertedId = productDao.insertProduct(entity)
-        val saved = entity.copy(id = insertedId)
-        springSync.pushImportBarcodeProduct(saved)
-        return saved
+        return entity.copy(id = insertedId)
     }
 
     // --- Рецепты и конструктор блюд ---
@@ -631,19 +504,11 @@ class CalorieRepository(
         recipeDao.observeRecipeFullDetails(recipeId)
 
     suspend fun toggleRecipeFavorite(recipeId: Long, currentFavorite: Boolean) {
-        val recipeName = recipeDao.getRecipeFullDetails(recipeId)?.recipe?.name
         recipeDao.setFavorite(recipeId, !currentFavorite)
-        if (!recipeName.isNullOrBlank()) {
-            springSync.pushToggleRecipeFavorite(recipeName)
-        }
     }
 
     suspend fun deleteRecipe(recipeId: Long) {
-        val recipeName = recipeDao.getRecipeFullDetails(recipeId)?.recipe?.name
         recipeDao.deleteRecipeById(recipeId)
-        if (!recipeName.isNullOrBlank()) {
-            springSync.pushDeleteRecipe(recipeName)
-        }
     }
 
     /**
@@ -699,15 +564,6 @@ class CalorieRepository(
                     weightGrams = grams
                 )
             }
-        )
-        springSync.pushRecipe(
-            previousName = previousName,
-            name = name,
-            description = description,
-            localCategoryId = categoryId,
-            servingsCount = servingsCount,
-            cookingTimeMin = cookingTimeMin,
-            ingredients = ingredients
         )
         return recipeId
     }
@@ -765,7 +621,6 @@ class CalorieRepository(
             )
         )
         preferences.recordRecentIngredient(product.id)
-        springSync.pushDiaryProductEntry(dateIso, timeHhMm, mealType, product.name, calc.weightGrams)
     }
 
     suspend fun addRecipeToDiary(
@@ -796,7 +651,6 @@ class CalorieRepository(
                 fiber = ((recipe.totalFiber * factor * 10.0).toInt() / 10.0)
             )
         )
-        springSync.pushDiaryRecipeEntry(dateIso, timeHhMm, mealType, recipe.name, cleanWeight)
     }
 
     suspend fun addQuickCaloriesToDiary(
@@ -850,79 +704,6 @@ class CalorieRepository(
                 fiber = cleanFiber
             )
         )
-        springSync.pushDiaryQuickCalories(
-            dateIso = dateIso,
-            timeHhMm = timeHhMm,
-            mealType = mealType,
-            itemName = cleanTitle,
-            weightGrams = cleanWeight,
-            calories = cleanCal,
-            protein = cleanP,
-            fat = cleanF,
-            carbs = cleanC,
-            fiber = cleanFiber
-        )
-    }
-
-    suspend fun copyDiaryEntries(
-        userId: Long,
-        sourceDateIso: String,
-        targetDateIso: String,
-        mealType: MealType?
-    ): Int = copyMealOrEntryToTargets(
-        userId = userId,
-        sourceDateIso = sourceDateIso,
-        sourceMeal = mealType,
-        targetMeal = mealType,
-        targetDateIsos = listOf(targetDateIso)
-    )
-
-    suspend fun copyMealOrEntryToTargets(
-        userId: Long,
-        sourceDateIso: String,
-        sourceMeal: MealType?,
-        targetMeal: MealType?,
-        targetDateIsos: List<String>,
-        singleEntry: DiaryEntryEntity? = null,
-        deleteSource: Boolean = false
-    ): Int {
-        val cleanTargets = targetDateIsos.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        if (cleanTargets.isEmpty()) return 0
-
-        val source = if (singleEntry != null) {
-            listOf(singleEntry)
-        } else {
-            diaryDao.getEntriesForDate(userId, sourceDateIso)
-                .filter { sourceMeal == null || it.mealType == sourceMeal }
-        }
-        if (source.isEmpty()) return 0
-
-        val clones = mutableListOf<DiaryEntryEntity>()
-        for (targetIso in cleanTargets) {
-            for (src in source) {
-                val destMeal = targetMeal ?: src.mealType
-                if (targetIso == src.dateIso && destMeal == src.mealType) continue
-                clones += src.copy(
-                    id = 0L,
-                    dateIso = targetIso,
-                    mealType = destMeal
-                )
-            }
-        }
-        if (clones.isEmpty()) return 0
-        diaryDao.insertEntries(clones)
-        if (deleteSource && singleEntry != null) {
-            diaryDao.deleteEntryById(singleEntry.id)
-        }
-        springSync.pushCopyDiary(
-            sourceDateIso = sourceDateIso,
-            targetDateIsos = cleanTargets,
-            sourceMeal = sourceMeal,
-            targetMeal = targetMeal,
-            singleEntry = singleEntry,
-            deleteSource = deleteSource
-        )
-        return clones.size
     }
 
     suspend fun updateDiaryEntryWeight(entry: DiaryEntryEntity, newWeightGrams: Double) {
@@ -939,15 +720,10 @@ class CalorieRepository(
                 fiber = ((entry.fiber * factor * 10.0).toInt() / 10.0)
             )
         )
-        springSync.pushUpdateDiaryWeight(entry, cleanWeight)
     }
 
     suspend fun deleteDiaryEntry(entryId: Long) {
-        val existing = diaryDao.getById(entryId)
         diaryDao.deleteEntryById(entryId)
-        if (existing != null) {
-            springSync.pushDeleteDiaryEntry(existing)
-        }
     }
 
     // --- Вода и замеры тела ---
@@ -968,7 +744,6 @@ class CalorieRepository(
                 timeHhMm = LocalTime.now().format(timeFormatter)
             )
         )
-        springSync.pushAddWater(dateIso, cleanAmount)
     }
 
     suspend fun setWaterTotal(userId: Long, dateIso: String, amountMl: Int) {
@@ -984,15 +759,10 @@ class CalorieRepository(
                 )
             )
         }
-        springSync.pushSetWaterTotal(dateIso, cleanAmount)
     }
 
     suspend fun deleteWaterLog(id: Long) {
-        val existing = trackingDao.getWaterLogById(id)
         trackingDao.deleteWaterLogById(id)
-        if (existing != null) {
-            springSync.pushDeleteWaterLog(existing)
-        }
     }
 
     fun observeMeasurements(userId: Long): Flow<List<BodyMeasurementEntity>> =
@@ -1016,94 +786,13 @@ class CalorieRepository(
         userDao.findById(merged.userId)?.let { user ->
             userDao.updateUser(user.copy(weightKg = merged.weightKg))
         }
-        springSync.pushAddMeasurement(merged)
     }
 
     suspend fun deleteMeasurement(id: Long) {
-        val existing = trackingDao.getMeasurementById(id)
         trackingDao.deleteMeasurementById(id)
-        if (existing != null) {
-            springSync.pushDeleteMeasurement(existing)
-        }
     }
 
-    // --- Активность и заметки к дню ---
-
-    fun observeActivitiesForDate(userId: Long, dateIso: String): Flow<List<ActivityLogEntity>> =
-        trackingDao.observeActivitiesForDate(userId, dateIso)
-
-    fun observeActivitiesInRange(
-        userId: Long,
-        startDateIso: String,
-        endDateIso: String
-    ): Flow<List<ActivityLogEntity>> =
-        trackingDao.observeActivitiesInRange(userId, startDateIso, endDateIso)
-
-    suspend fun addActivity(
-        userId: Long,
-        dateIso: String,
-        workoutType: WorkoutType,
-        title: String?,
-        durationMin: Int,
-        caloriesOverride: Double? = null,
-        intensity: WorkoutIntensity = WorkoutIntensity.MODERATE
-    ) {
-        val weightKg = userDao.findById(userId)?.weightKg ?: 70.0
-        val cleanMin = durationMin.coerceIn(1, 600)
-        val burned = (caloriesOverride?.takeIf { it > 0.0 })
-            ?: NutritionCalculator.calculateActivityCalories(workoutType, cleanMin, weightKg, intensity)
-        val entity = ActivityLogEntity(
-            userId = userId,
-            dateIso = dateIso,
-            timeHhMm = LocalTime.now().format(timeFormatter),
-            activityType = workoutType,
-            title = title?.trim()?.ifEmpty { null } ?: workoutType.displayName,
-            durationMin = cleanMin,
-            caloriesBurned = burned
-        )
-        trackingDao.insertActivity(entity)
-        springSync.pushAddActivity(entity)
-    }
-
-    suspend fun deleteActivity(id: Long) {
-        val existing = trackingDao.getActivityById(id)
-        trackingDao.deleteActivityById(id)
-        if (existing != null) {
-            springSync.pushDeleteActivity(existing)
-        }
-    }
-
-    fun observeDailyNoteForDate(userId: Long, dateIso: String): Flow<DailyNoteEntity?> =
-        trackingDao.observeDailyNoteForDate(userId, dateIso)
-
-    suspend fun upsertDailyNote(
-        userId: Long,
-        dateIso: String,
-        sleepHours: Double?,
-        energyLevel: Int?,
-        mood: String?,
-        noteText: String
-    ) {
-        val existing = trackingDao.getDailyNoteForDate(userId, dateIso)
-        val entity = DailyNoteEntity(
-            id = existing?.id ?: 0L,
-            userId = userId,
-            dateIso = dateIso,
-            sleepHours = sleepHours,
-            energyLevel = energyLevel,
-            mood = mood?.trim()?.ifEmpty { null },
-            noteText = noteText.trim()
-        )
-        trackingDao.upsertDailyNote(entity)
-        springSync.pushDailyNote(entity)
-    }
-
-    suspend fun deleteDailyNote(userId: Long, dateIso: String) {
-        trackingDao.deleteDailyNoteForDate(userId, dateIso)
-        springSync.pushDeleteDailyNote(dateIso)
-    }
-
-    // --- Отчёты PDF/CSV/Excel и e-mail уведомления ---
+    // --- Отчёты PDF/CSV ---
 
     suspend fun generateLocalReport(
         user: UserEntity,
@@ -1120,38 +809,14 @@ class CalorieRepository(
         }
     }
 
-    /** Скачивает серверный Excel (`.xlsx`) или PDF-отчёт с Spring Boot API. */
-    suspend fun downloadServerReport(
-        startDateIso: String,
-        endDateIso: String,
-        format: String
-    ): Result<File> {
-        return springSync.fetchServerReportBytes(startDateIso, endDateIso, format).map { bytes ->
-            reportExporter.saveRemoteReportBytes(bytes, startDateIso, endDateIso, format)
-        }
-    }
-
-    /** Отправляет сводку по питанию за день на e-mail через Spring Boot сервер. */
-    suspend fun sendServerEmailDigest(dateIso: String): Result<NotificationStatusDto> {
-        return springSync.sendServerEmailDigest(dateIso)
-    }
-
     // --- Кабинет администратора и SQL-инспектор ---
 
     suspend fun updateUserRoleAndStatus(userId: Long, role: UserRole, isActive: Boolean) {
-        val email = userDao.findById(userId)?.email
         userDao.updateUserRoleAndStatus(userId, role, isActive)
-        if (!email.isNullOrBlank()) {
-            springSync.pushAdminUserUpdate(email, role, isActive)
-        }
     }
 
     suspend fun deleteUserByAdmin(userId: Long) {
-        val email = userDao.findById(userId)?.email
         userDao.deleteUserById(userId)
-        if (!email.isNullOrBlank()) {
-            springSync.pushAdminDeleteUser(email)
-        }
     }
 
     suspend fun getDatabaseStats(): DatabaseStats = DatabaseStats(

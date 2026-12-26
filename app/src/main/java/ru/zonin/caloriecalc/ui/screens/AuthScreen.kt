@@ -50,7 +50,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import ru.zonin.caloriecalc.domain.model.DataSourceMode
 import ru.zonin.caloriecalc.domain.model.UserRole
 
 /**
@@ -61,10 +60,7 @@ fun AuthScreen(
     errorMessage: String?,
     onLogin: (email: String, password: String) -> Unit,
     onRegister: (fullName: String, email: String, password: String) -> Unit,
-    onQuickDemoLogin: (UserRole) -> Unit,
-    dataSourceMode: DataSourceMode = DataSourceMode.LOCAL_SQL,
-    springBaseUrl: String = "http://10.0.2.2:8080/",
-    onSelectDataSource: (DataSourceMode, String) -> Unit = { _, _ -> }
+    onQuickDemoLogin: (UserRole) -> Unit
 ) {
     var isRegisterMode by rememberSaveable { mutableStateOf(false) }
     var fullName by rememberSaveable { mutableStateOf("") }
@@ -235,27 +231,6 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
                     HorizontalDivider()
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "Источник данных (${if (dataSourceMode == DataSourceMode.LOCAL_SQL) "SQLite на устройстве" else "Spring Boot API"}):",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        DataSourceMode.entries.forEachIndexed { idx, mode ->
-                            SegmentedButton(
-                                selected = dataSourceMode == mode,
-                                onClick = { onSelectDataSource(mode, springBaseUrl) },
-                                shape = SegmentedButtonDefaults.itemShape(idx, DataSourceMode.entries.size),
-                                modifier = Modifier.testTag("auth_source_${mode.name.lowercase()}")
-                            ) {
-                                Text(if (mode == DataSourceMode.LOCAL_SQL) "SQLite (Лок.)" else "Spring API")
-                            }
-                        }
-                    }
-
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "Быстрый демо-доступ для проверки ролей:",

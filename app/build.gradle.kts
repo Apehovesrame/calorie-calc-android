@@ -93,17 +93,10 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // Retrofit + OkHttp REST layer ready for Spring Boot backend integration
+    // Retrofit + OkHttp REST-клиент для поиска в Open Food Facts
     implementation(libs.retrofit.core)
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp.logging)
-
-    // CameraX + ML Kit Barcode Scanning (для сканера штрихкодов продуктов)
-    implementation(libs.androidx.camera.core)
-    implementation(libs.androidx.camera.camera2)
-    implementation(libs.androidx.camera.lifecycle)
-    implementation(libs.androidx.camera.view)
-    implementation(libs.mlkit.barcode.scanning)
 
     // Unit testing
     testImplementation(libs.junit)

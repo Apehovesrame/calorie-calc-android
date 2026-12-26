@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -110,7 +109,6 @@ fun AddFoodToMealSheet(
     onAddProduct: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipe: (MealType, RecipeEntity, Double) -> Unit,
     onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double, Double, Boolean) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
-    onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null,
     onSearchExternalFood: (suspend (String) -> Result<List<OpenFoodFactsProduct>>)? = null,
     onImportExternalFood: (suspend (OpenFoodFactsProduct) -> Result<ProductEntity>)? = null,
     onDismiss: () -> Unit
@@ -125,7 +123,6 @@ fun AddFoodToMealSheet(
     var selectedRecipeCatId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedMeal by rememberSaveable { mutableStateOf(targetMeal) }
     var mealMenuExpanded by remember { mutableStateOf(false) }
-    var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
 
     var externalResults by remember { mutableStateOf<List<OpenFoodFactsProduct>>(emptyList()) }
     var externalSearching by remember { mutableStateOf(false) }
@@ -294,22 +291,8 @@ fun AddFoodToMealSheet(
                         externalResults = emptyList()
                         externalError = null
                     },
-                    placeholder = { Text("Поиск по названию или штрихкоду...") },
+                    placeholder = { Text("Поиск продукта...") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = if (onLookupBarcode != null) {
-                        {
-                            IconButton(
-                                onClick = { showBarcodeScanner = true },
-                                modifier = Modifier.testTag("add_food_barcode_btn")
-                            ) {
-                                Icon(
-                                    Icons.Rounded.QrCodeScanner,
-                                    contentDescription = "Сканировать штрихкод",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    } else null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
@@ -605,18 +588,6 @@ fun AddFoodToMealSheet(
                 }
             }
         }
-    }
-
-    if (showBarcodeScanner && onLookupBarcode != null) {
-        BarcodeScannerSheet(
-            onLookupBarcode = onLookupBarcode,
-            onProductFound = { foundProduct ->
-                showBarcodeScanner = false
-                pendingDefaultGrams = null
-                pendingProduct = foundProduct
-            },
-            onDismiss = { showBarcodeScanner = false }
-        )
     }
 
     pendingProduct?.let { product ->

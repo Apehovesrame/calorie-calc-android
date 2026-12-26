@@ -30,7 +30,6 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Notifications
@@ -80,7 +79,6 @@ import ru.zonin.caloriecalc.data.preferences.NotificationPreferences
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.model.ActivityLevel
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
-import ru.zonin.caloriecalc.domain.model.DataSourceMode
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
@@ -107,8 +105,8 @@ private enum class ProfileEditField {
  *
  * Включает: прямое редактирование каждого параметра профиля в списке с автопересчётом ККБЖУ,
  * просмотр и калькулятор ИМТ, справку по формулам, повторный запуск мини-опроса,
- * настройку суточных норм и приёмов пищи, расписание локальных push-уведомлений (WorkManager),
- * выбор светлой/тёмной темы и параметры подключения к Spring Boot API.
+ * настройку суточных норм и приёмов пищи, расписание локальных push-уведомлений (WorkManager)
+ * и выбор светлой/тёмной темы.
  */
 @Composable
 fun ProfileScreen(
@@ -135,9 +133,6 @@ fun ProfileScreen(
     onUpdateNotifications: (NotificationPreferences) -> Unit,
     onSendTestNotification: () -> Unit,
     onOpenGuide: () -> Unit,
-    onSetDataSourceConfig: (DataSourceMode, String) -> Unit,
-    onTestSpringConnection: (String) -> Unit,
-    onSyncSpringData: () -> Unit = {},
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit
 ) {
@@ -151,7 +146,6 @@ fun ProfileScreen(
     var showBmiPlayground by rememberSaveable { mutableStateOf(false) }
     var showNotificationsDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
-    var springUrlText by rememberSaveable { mutableStateOf(settings.springBaseUrl) }
 
     LazyColumn(
         modifier = Modifier
@@ -362,7 +356,6 @@ fun ProfileScreen(
                     val activeRemindersCount = visibleMealSet.count { settings.notifications.isMealEnabled(it) } +
                         listOf(
                             settings.notifications.waterEnabled,
-                            settings.notifications.activityEnabled,
                             settings.notifications.weighInEnabled
                         ).count { it }
 
@@ -376,78 +369,6 @@ fun ProfileScreen(
                         Icon(Icons.Rounded.NotificationsActive, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Настроить напоминания (активно: $activeRemindersCount)")
-                    }
-                }
-            }
-        }
-
-        // Подключение к Spring Boot API (PostgreSQL)
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, colors.cardBorder, RoundedCornerShape(18.dp)),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Бэкенд Spring Boot (PostgreSQL)", style = MaterialTheme.typography.titleMedium)
-                    }
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        DataSourceMode.entries.forEachIndexed { idx, mode ->
-                            SegmentedButton(
-                                selected = settings.dataSourceMode == mode,
-                                onClick = { onSetDataSourceConfig(mode, springUrlText) },
-                                shape = SegmentedButtonDefaults.itemShape(idx, DataSourceMode.entries.size)
-                            ) {
-                                Text(if (mode == DataSourceMode.LOCAL_SQL) "SQLite (Лок.)" else "Spring API")
-                            }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = springUrlText,
-                        onValueChange = { springUrlText = it },
-                        label = { Text("URL сервера Spring Boot") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    val hasJwt = !settings.authToken.isNullOrBlank()
-                    Text(
-                        text = if (hasJwt) {
-                            "JWT-сессия активна — данные синхронизируются с PostgreSQL"
-                        } else {
-                            "Для синхронизации с PostgreSQL выберите «Spring API» и выполните вход"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (hasJwt) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { onSetDataSourceConfig(settings.dataSourceMode, springUrlText) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text("Сохранить URL") }
-                        Button(
-                            onClick = { onTestSpringConnection(springUrlText) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text("Проверить") }
-                    }
-                    if (settings.dataSourceMode == DataSourceMode.REMOTE_SPRING) {
-                        OutlinedButton(
-                            onClick = onSyncSpringData,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("profile_sync_spring_button"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Rounded.CloudSync, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Синхронизировать с Spring Boot")
-                        }
                     }
                 }
             }
@@ -992,12 +913,9 @@ private fun NotificationSettingsDialog(
     var draftPrefs by remember(prefs) { mutableStateOf(prefs) }
     var water by rememberSaveable { mutableStateOf(prefs.waterEnabled) }
     var waterTimes by rememberSaveable { mutableStateOf(prefs.waterTimesList) }
-    var activity by rememberSaveable { mutableStateOf(prefs.activityEnabled) }
-    var activityTime by rememberSaveable { mutableStateOf(prefs.activityTime) }
     var weigh by rememberSaveable { mutableStateOf(prefs.weighInEnabled) }
     var weighDay by rememberSaveable { mutableIntStateOf(prefs.weighInDayOfWeek.coerceIn(1, 7)) }
     var weighTime by rememberSaveable { mutableStateOf(prefs.weighInTime) }
-    var email by rememberSaveable { mutableStateOf(prefs.emailDigestEnabled) }
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
 
     val dayShortNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
@@ -1098,11 +1016,8 @@ private fun NotificationSettingsDialog(
                 }
 
                 HorizontalDivider()
-                Text("Другие", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                TimedNotifRow("Активность", activity, activityTime, { activity = it; if (it) ensurePermissionIfNeeded() }) {
-                    activityTime = it; errorText = null
-                }
-                TimedNotifRow("Вес", weigh, weighTime, { weigh = it; if (it) ensurePermissionIfNeeded() }) {
+                Text("Взвешивание", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                TimedNotifRow("Вес и замеры", weigh, weighTime, { weigh = it; if (it) ensurePermissionIfNeeded() }) {
                     weighTime = it; errorText = null
                 }
                 if (weigh) {
@@ -1115,15 +1030,6 @@ private fun NotificationSettingsDialog(
                             )
                         }
                     }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("E-mail сводки от Spring", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Switch(checked = email, onCheckedChange = { email = it })
                 }
 
                 OutlinedButton(
@@ -1153,7 +1059,7 @@ private fun NotificationSettingsDialog(
             Button(
                 onClick = {
                     val activeMealTimes = activeMeals.map { draftPrefs.mealTime(it) }
-                    val allTimes = activeMealTimes + listOf(activityTime, weighTime) +
+                    val allTimes = activeMealTimes + listOf(weighTime) +
                         (if (water) waterTimes else emptyList())
                     val timesValid = allTimes.all { ReminderTimeCalculator.isValidTimeHhMm(it) }
                     if (!timesValid) {
@@ -1171,12 +1077,9 @@ private fun NotificationSettingsDialog(
                         finalPrefs.copy(
                             waterEnabled = water,
                             waterTimesCsv = cleanedWater.joinToString(","),
-                            activityEnabled = activity,
-                            activityTime = activityTime.trim(),
                             weighInEnabled = weigh,
                             weighInDayOfWeek = weighDay.coerceIn(1, 7),
-                            weighInTime = weighTime.trim(),
-                            emailDigestEnabled = email
+                            weighInTime = weighTime.trim()
                         )
                     )
                 },

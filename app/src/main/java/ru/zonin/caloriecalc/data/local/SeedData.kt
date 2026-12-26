@@ -2,10 +2,8 @@ package ru.zonin.caloriecalc.data.local
 
 import android.content.Context
 import com.google.gson.JsonParser
-import ru.zonin.caloriecalc.data.local.entity.ActivityLogEntity
 import ru.zonin.caloriecalc.data.local.entity.BodyMeasurementEntity
 import ru.zonin.caloriecalc.data.local.entity.CategoryEntity
-import ru.zonin.caloriecalc.data.local.entity.DailyNoteEntity
 import ru.zonin.caloriecalc.data.local.entity.DiaryEntryEntity
 import ru.zonin.caloriecalc.data.local.entity.ProductEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
@@ -21,7 +19,6 @@ import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.Gender
 import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
-import ru.zonin.caloriecalc.domain.model.WorkoutType
 import java.security.MessageDigest
 import java.time.LocalDate
 
@@ -452,28 +449,6 @@ object SeedData {
         if (smoothieRecipe.id > 0) {
             diaryDao.insertEntry(recipeEntry(1, MealType.SNACK, "11:10", smoothieRecipe, smoothieRecipe.totalWeightG))
         }
-
-        trackingDao.insertActivity(
-            ActivityLogEntity(
-                userId = userId,
-                dateIso = today.toString(),
-                timeHhMm = "18:30",
-                activityType = WorkoutType.WALKING,
-                title = "Вечерняя прогулка",
-                durationMin = 35,
-                caloriesBurned = NutritionCalculator.calculateActivityCalories(WorkoutType.WALKING, 35, 78.5)
-            )
-        )
-        trackingDao.upsertDailyNote(
-            DailyNoteEntity(
-                userId = userId,
-                dateIso = today.toString(),
-                sleepHours = 7.5,
-                energyLevel = 4,
-                mood = "GOOD",
-                noteText = "Хорошее самочувствие, держу баланс воды и клетчатки."
-            )
-        )
     }
 
     /**

@@ -7,8 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,7 +29,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BakeryDining
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DinnerDining
-import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LunchDining
 import androidx.compose.material.icons.rounded.MonitorWeight
@@ -81,15 +78,11 @@ import ru.zonin.caloriecalc.data.local.entity.RecipeEntity
 import ru.zonin.caloriecalc.data.local.entity.RecipeWithCategory
 import ru.zonin.caloriecalc.data.local.entity.UserEntity
 import ru.zonin.caloriecalc.data.preferences.DiarySettings
-import ru.zonin.caloriecalc.data.preferences.FastingState
-import ru.zonin.caloriecalc.data.preferences.StepCounterState
 import ru.zonin.caloriecalc.data.remote.OpenFoodFactsProduct
 import ru.zonin.caloriecalc.domain.calculator.NutritionCalculator
 import ru.zonin.caloriecalc.domain.model.AppThemeMode
 import ru.zonin.caloriecalc.domain.model.FitnessGoal
 import ru.zonin.caloriecalc.domain.model.MealType
-import ru.zonin.caloriecalc.domain.model.WorkoutIntensity
-import ru.zonin.caloriecalc.domain.model.WorkoutType
 import ru.zonin.caloriecalc.domain.validation.InputValidators
 import ru.zonin.caloriecalc.ui.components.CalorieArcGauge
 import ru.zonin.caloriecalc.ui.components.MacroProgressBar
@@ -121,16 +114,10 @@ fun DiaryScreen(
     isWideLayout: Boolean,
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     diarySettings: DiarySettings = DiarySettings(),
-    fastingState: FastingState = FastingState(),
-    stepCounter: StepCounterState = StepCounterState(),
     currentMealDistribution: Map<MealType, Int> = NutritionCalculator.defaultMealDistribution(),
     onSetThemeMode: (AppThemeMode) -> Unit = {},
     onUpdateDiarySettings: (DiarySettings) -> Unit = {},
     onUpdateMealDistribution: (Map<MealType, Int>) -> Unit = {},
-    onUpdateFastingState: (FastingState) -> Unit = {},
-    onAddManualSteps: (Int) -> Unit = {},
-    onSetDailyStepGoal: (Int) -> Unit = {},
-    onLookupBarcode: (suspend (String) -> Result<ProductEntity>)? = null,
     onSearchExternalFood: (suspend (String) -> Result<List<OpenFoodFactsProduct>>)? = null,
     onImportExternalFood: (suspend (OpenFoodFactsProduct) -> Result<ProductEntity>)? = null,
     onToggleFavoriteProduct: ((Long) -> Unit)? = null,
@@ -143,12 +130,6 @@ fun DiaryScreen(
     onAddProductToMeal: (MealType, ProductEntity, Double) -> Unit,
     onAddRecipeToMeal: (MealType, RecipeEntity, Double) -> Unit,
     onAddQuickCalories: (MealType, String, Double, Double, Double, Double, Double, Double, Boolean) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
-    onCopyMealOrEntryToTargets: (MealType?, MealType, List<LocalDate>, DiaryEntryEntity?, Boolean) -> Unit = { _, _, _, _, _ -> },
-    onAddActivity: (WorkoutType, String?, Int, WorkoutIntensity, Double?) -> Unit = { _, _, _, _, _ -> },
-    onDeleteActivity: (Long) -> Unit = {},
-    onSaveDailyNote: (Double?, Int?, String?, String) -> Unit = { _, _, _, _ -> },
-    onDeleteDailyNote: () -> Unit = {},
-    onSaveSleep: (Double?) -> Unit = {},
     onUpdateEntryWeight: (DiaryEntryEntity, Double) -> Unit,
     onDeleteEntry: (Long) -> Unit,
     onAddWater: (Int) -> Unit,
@@ -165,12 +146,6 @@ fun DiaryScreen(
     var showWeightQuickDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<DiaryEntryEntity?>(null) }
     var showDiarySettingsDialog by rememberSaveable { mutableStateOf(false) }
-    var showAddActivityDialog by rememberSaveable { mutableStateOf(false) }
-    var showDailyNoteDialog by rememberSaveable { mutableStateOf(false) }
-    var showScoreDialog by rememberSaveable { mutableStateOf(false) }
-    var copySourceMeal by remember { mutableStateOf<MealType?>(null) }
-    var copySingleEntry by remember { mutableStateOf<DiaryEntryEntity?>(null) }
-    var copyIsMove by rememberSaveable { mutableStateOf(false) }
 
     val dateFormatter = remember { DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru")) }
     val selectedDate = diaryState.selectedDate
@@ -287,8 +262,6 @@ fun DiaryScreen(
                             user = user,
                             diaryState = diaryState,
                             showFiberBar = diarySettings.showFiberBar,
-                            showInsightsBar = diarySettings.showInsightsBar,
-                            onScoreClick = { showScoreDialog = true },
                             modifier = Modifier.weight(1.3f)
                         )
                         WaterTrackerCard(
@@ -306,9 +279,7 @@ fun DiaryScreen(
                         NutritionDashboardCard(
                             user = user,
                             diaryState = diaryState,
-                            showFiberBar = diarySettings.showFiberBar,
-                            showInsightsBar = diarySettings.showInsightsBar,
-                            onScoreClick = { showScoreDialog = true }
+                            showFiberBar = diarySettings.showFiberBar
                         )
                         if (diarySettings.showWaterTracker) {
                             WaterTrackerCard(
@@ -359,54 +330,6 @@ fun DiaryScreen(
                     if (pair.size == 1) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
-                }
-            }
-
-            val hasAnyActivityRow = diarySettings.showActivityKcalRow ||
-                diarySettings.showStepCounter ||
-                diarySettings.showSleepTracker
-            if (diarySettings.showActivityTracker && hasAnyActivityRow) {
-                item {
-                    ActivityTrackerDiaryCard(
-                        activities = diaryState.activities,
-                        stepCounter = stepCounter,
-                        dailyNote = diaryState.dailyNote,
-                        weightKg = user.weightKg,
-                        showActivityRow = diarySettings.showActivityKcalRow,
-                        showStepsRow = diarySettings.showStepCounter,
-                        showSleepRow = diarySettings.showSleepTracker,
-                        activityGoalKcal = diarySettings.activityGoalKcal,
-                        sleepGoalMinutes = diarySettings.sleepGoalMinutes,
-                        onAddClick = { showAddActivityDialog = true },
-                        onDelete = onDeleteActivity,
-                        onAddManualSteps = onAddManualSteps,
-                        onSetDailyStepGoal = onSetDailyStepGoal,
-                        onSaveSleep = onSaveSleep,
-                        onUpdateActivityGoalKcal = { newGoal ->
-                            onUpdateDiarySettings(diarySettings.copy(activityGoalKcal = newGoal))
-                        },
-                        onUpdateSleepGoalMinutes = { newGoal ->
-                            onUpdateDiarySettings(diarySettings.copy(sleepGoalMinutes = newGoal))
-                        }
-                    )
-                }
-            }
-
-            if (diarySettings.showDailyNote) {
-                item {
-                    DailyNoteDiaryCard(
-                        note = diaryState.dailyNote,
-                        onEditClick = { showDailyNoteDialog = true }
-                    )
-                }
-            }
-
-            if (diarySettings.showFastingTracker) {
-                item {
-                    FastingTrackerDiaryCard(
-                        fastingState = fastingState,
-                        onUpdateFastingState = onUpdateFastingState
-                    )
                 }
             }
 
@@ -509,19 +432,6 @@ fun DiaryScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Замеры тела (плечи, грудь, талия, бёдра...)")
                 }
-
-                OutlinedButton(
-                    onClick = {
-                        showQuickAddSheet = false
-                        showAddActivityDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Rounded.FitnessCenter, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Тренировка / физическая активность")
-                }
             }
         }
     }
@@ -541,44 +451,9 @@ fun DiaryScreen(
             onAddProduct = onAddProductToMeal,
             onAddRecipe = onAddRecipeToMeal,
             onAddQuickCalories = onAddQuickCalories,
-            onLookupBarcode = onLookupBarcode,
             onSearchExternalFood = onSearchExternalFood,
             onImportExternalFood = onImportExternalFood,
             onDismiss = { pickerMeal = null }
-        )
-    }
-
-    if (showAddActivityDialog) {
-        AddActivityDialog(
-            userWeightKg = user.weightKg,
-            onSave = { type, title, min, intensity, manualKcal ->
-                onAddActivity(type, title, min, intensity, manualKcal)
-                showAddActivityDialog = false
-            },
-            onDismiss = { showAddActivityDialog = false }
-        )
-    }
-
-    if (showDailyNoteDialog) {
-        DailyNoteDialog(
-            initialNote = diaryState.dailyNote,
-            dateLabel = dateLabel,
-            onSave = { sleep, energy, mood, text ->
-                onSaveDailyNote(sleep, energy, mood, text)
-                showDailyNoteDialog = false
-            },
-            onDelete = {
-                onDeleteDailyNote()
-                showDailyNoteDialog = false
-            },
-            onDismiss = { showDailyNoteDialog = false }
-        )
-    }
-
-    if (showScoreDialog) {
-        NutritionScoreDetailDialog(
-            score = diaryState.nutritionScore,
-            onDismiss = { showScoreDialog = false }
         )
     }
 
@@ -592,47 +467,12 @@ fun DiaryScreen(
                     detailMeal = null
                     pickerMeal = mType
                 },
-                onCopyMealClick = {
-                    copySingleEntry = null
-                    copyIsMove = false
-                    copySourceMeal = mType
-                },
-                onCopyEntryClick = { entry ->
-                    copySingleEntry = entry
-                    copyIsMove = false
-                    copySourceMeal = mType
-                },
-                onMoveEntryClick = { entry ->
-                    copySingleEntry = entry
-                    copyIsMove = true
-                    copySourceMeal = mType
-                },
                 onEditEntry = { editingEntry = it },
                 onDeleteEntry = onDeleteEntry,
                 onSaveEntryToFavorites = onSaveEntryToFavorites,
                 onDismiss = { detailMeal = null }
             )
         }
-    }
-
-    copySourceMeal?.let { srcMeal ->
-        CopyMealCalendarSheet(
-            selectedDate = selectedDate,
-            initialMeal = srcMeal,
-            itemTitle = copySingleEntry?.itemName,
-            isMoveMode = copyIsMove,
-            onConfirm = { targetMeal, targetDates ->
-                onCopyMealOrEntryToTargets(srcMeal, targetMeal, targetDates, copySingleEntry, copyIsMove)
-                copySourceMeal = null
-                copySingleEntry = null
-                copyIsMove = false
-            },
-            onDismiss = {
-                copySourceMeal = null
-                copySingleEntry = null
-                copyIsMove = false
-            }
-        )
     }
 
     editingEntry?.let { entry ->
@@ -723,19 +563,14 @@ private fun WeekDateStrip(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NutritionDashboardCard(
     user: UserEntity,
     diaryState: DiaryUiState,
     showFiberBar: Boolean = true,
-    showInsightsBar: Boolean = true,
-    onScoreClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNutritionColors.current
-    val burnedKcal = diaryState.burnedCaloriesTotal.roundToInt()
-    val adjustedTargetKcal = user.dailyCaloriesTarget + burnedKcal
 
     Card(
         modifier = modifier
@@ -755,20 +590,10 @@ private fun NutritionDashboardCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CalorieArcGauge(
-                        consumedKcal = diaryState.consumedTotal.calories.roundToInt(),
-                        targetKcal = adjustedTargetKcal
-                    )
-                    if (burnedKcal > 0) {
-                        Text(
-                            text = "Спорт: +$burnedKcal ккал",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.positive,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                CalorieArcGauge(
+                    consumedKcal = diaryState.consumedTotal.calories.roundToInt(),
+                    targetKcal = user.dailyCaloriesTarget
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -798,51 +623,6 @@ private fun NutritionDashboardCard(
                             targetG = 30,
                             barColor = colors.positive
                         )
-                    }
-                }
-            }
-
-            if (showInsightsBar) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "🔥 Серия: ${diaryState.streakDays} дн.",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.warning
-                            )
-                            val score = diaryState.nutritionScore
-                            Text(
-                                text = if (score.score > 0) "Индекс дня: ${score.score}/100 • ${score.label} ⓘ" else "Индекс дня: — ⓘ",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable { onScoreClick() }
-                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                                    .testTag("diary_score_badge")
-                            )
-                        }
-                        if (diaryState.goalForecast.summary.isNotBlank()) {
-                            Text(
-                                text = diaryState.goalForecast.summary,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
@@ -1093,9 +873,7 @@ private fun CompactMealCard(
     val colors = LocalNutritionColors.current
     val mealIcon = when (section.mealType) {
         MealType.BREAKFAST -> Icons.Rounded.BakeryDining
-        MealType.SECOND_BREAKFAST -> Icons.Rounded.LocalCafe
         MealType.LUNCH -> Icons.Rounded.LunchDining
-        MealType.AFTERNOON_SNACK -> Icons.Rounded.LocalCafe
         MealType.DINNER -> Icons.Rounded.DinnerDining
         MealType.SNACK -> Icons.Rounded.LocalCafe
     }

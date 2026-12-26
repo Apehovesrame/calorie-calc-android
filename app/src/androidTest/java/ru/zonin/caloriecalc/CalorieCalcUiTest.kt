@@ -127,82 +127,18 @@ class CalorieCalcUiTest {
         composeRule.onNodeWithTag("quick_cal_input").performImeAction()
         composeRule.onNodeWithTag("add_food_quick_submit").performScrollTo().performClick()
 
-        // Открываем заполненную карточку Ужина -> нажимаем «⋮» -> Копировать -> подтверждаем на календаре
+        // Открываем заполненную карточку Ужина -> проверяем детали и закрываем
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("meal_card_DINNER").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("meal_card_DINNER").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("meal_detail_more_btn").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("meal_detail_more_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("meal_detail_copy_action").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("meal_detail_copy_action").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("copy_calendar_confirm_btn").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("copy_calendar_confirm_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("meal_detail_close_btn").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("meal_detail_close_btn").performClick()
 
-        // Прокручиваем до конца ленты, открываем строку «Активность» и добавляем тренировку
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_activity_row"))
-        composeRule.onNodeWithTag("diary_activity_row").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("diary_add_activity_btn").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("diary_add_activity_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("activity_save_btn").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("activity_save_btn").performClick()
-        composeRule.onNodeWithText("Закрыть").performClick()
-
-        // Записываем заметку о самочувствии
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_edit_note_btn"))
-        composeRule.onNodeWithTag("diary_edit_note_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("daily_note_text_input").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("daily_note_mood_slider").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("daily_note_text_input").performScrollTo().performTextInput("Good mood")
-        composeRule.onNodeWithTag("daily_note_save_btn").performScrollTo().performClick()
-
-        // Проверяем таймер интервального голодания, шаги и сон в карточке «Активность»
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_weight_card"))
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("fasting_toggle_btn"))
-        composeRule.onNodeWithTag("fasting_toggle_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Завершить голодание").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("fasting_toggle_btn").performClick()
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_steps_card"))
-        composeRule.onNodeWithTag("diary_steps_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("diary_list").performScrollToNode(hasTestTag("diary_sleep_row"))
-        composeRule.onNodeWithTag("diary_sleep_row").assertIsDisplayed()
-
-        // Переходим в каталог и тестируем поиск по штрихкоду + обычный поиск + конструктор рецептов
+        // Переходим в каталог и тестируем поиск + конструктор рецептов
         composeRule.onNodeWithTag("nav_catalog").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("catalog_barcode_btn").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("catalog_barcode_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("barcode_manual_input").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("barcode_manual_input").performTextInput("4607025390011")
-        composeRule.onNodeWithTag("barcode_lookup_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("portion_grams_input").fetchSemanticsNodes().isNotEmpty() &&
-                composeRule.onAllNodesWithText("Овсяные хлопья Геркулес").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("food_detail_back_btn").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("catalog_product_search").fetchSemanticsNodes().isNotEmpty()
         }

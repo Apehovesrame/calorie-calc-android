@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Планировщик системных push-уведомлений на базе [WorkManager].
  *
- * Синхронизирует расписание ежедневных напоминаний о приёмах пищи, воде, активности
+ * Синхронизирует расписание ежедневных напоминаний о приёмах пищи, воде
  * и еженедельном взвешивании с настройками пользователя из DataStore.
  */
 class ReminderScheduler(private val context: Context) {
@@ -38,28 +38,12 @@ class ReminderScheduler(private val context: Context) {
             body = "Запишите утренний приём пищи в CalorieCalc, чтобы отслеживать норму КБЖУ."
         )
         scheduleOrCancelDaily(
-            enabled = MealType.SECOND_BREAKFAST in visibleMeals && prefs.secondBreakfastEnabled,
-            type = "SECOND_BREAKFAST",
-            timeHhMm = prefs.secondBreakfastTime,
-            notifId = 2008,
-            title = "Время второго завтрака",
-            body = "Не забудьте отметить второй завтрак в дневнике питания."
-        )
-        scheduleOrCancelDaily(
             enabled = MealType.LUNCH in visibleMeals && prefs.lunchEnabled,
             type = "LUNCH",
             timeHhMm = prefs.lunchTime,
             notifId = 2002,
             title = "Время обеда",
             body = "Не забудьте внести обед в дневник питания и проверить баланс макронутриентов."
-        )
-        scheduleOrCancelDaily(
-            enabled = MealType.AFTERNOON_SNACK in visibleMeals && prefs.afternoonSnackEnabled,
-            type = "AFTERNOON_SNACK",
-            timeHhMm = prefs.afternoonSnackTime,
-            notifId = 2009,
-            title = "Время полдника",
-            body = "Пора на полдник — запишите приём пищи в CalorieCalc."
         )
         scheduleOrCancelDaily(
             enabled = MealType.DINNER in visibleMeals && prefs.dinnerEnabled,
@@ -77,14 +61,9 @@ class ReminderScheduler(private val context: Context) {
             title = "Пора перекусить",
             body = "Сделайте полезный перекус и отметьте его в приложении."
         )
-        scheduleOrCancelDaily(
-            enabled = prefs.activityEnabled,
-            type = "ACTIVITY",
-            timeHhMm = prefs.activityTime,
-            notifId = 2007,
-            title = "Физическая активность",
-            body = "Время тренировки или прогулки! Поддерживайте активность."
-        )
+        workManager.cancelUniqueWork(MealReminderWorker.uniqueName("SECOND_BREAKFAST"))
+        workManager.cancelUniqueWork(MealReminderWorker.uniqueName("AFTERNOON_SNACK"))
+        workManager.cancelUniqueWork(MealReminderWorker.uniqueName("ACTIVITY"))
         scheduleOrCancelWeekly(
             enabled = prefs.weighInEnabled,
             type = "WEIGH_IN",
