@@ -1,41 +1,32 @@
 <mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.3.0 Chrome/140.0.7339.249 Electron/38.7.2 Safari/537.36" version="29.3.0">
   <diagram id="log_caloriecalc" name="Logical-Model-CalorieCalc">
-    <mxGraphModel dx="1250" dy="847" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1450" pageHeight="900" math="0" shadow="0">
+    <mxGraphModel dx="1250" dy="847" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1440" pageHeight="820" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="t_categories" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Категории (categories)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;name&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;type (PRODUCT | RECIPE)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;icon_key&lt;/div&gt;" vertex="1">
           <mxGeometry height="110" width="230" x="45" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="t_products" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Продукты (products)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: category_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: created_by_user_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;name&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;calories_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;protein_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;fat_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;carbs_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;fiber_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;default_serving_g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;barcode&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;is_verified&lt;/div&gt;" vertex="1">
-          <mxGeometry height="240" width="240" x="40" y="260" as="geometry" />
+        <mxCell id="t_products" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Продукты (products)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: category_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: created_by_user_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;name&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;calories_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;protein_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;fat_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;carbs_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;fiber_per_100g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;default_serving_g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;is_verified&lt;/div&gt;" vertex="1">
+          <mxGeometry height="225" width="240" x="40" y="250" as="geometry" />
         </mxCell>
         <mxCell id="t_recipe_ing" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Ингредиенты рецептов&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: recipe_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: product_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;weight_grams&lt;/div&gt;" vertex="1">
-          <mxGeometry height="110" width="240" x="40" y="620" as="geometry" />
+          <mxGeometry height="110" width="240" x="40" y="590" as="geometry" />
         </mxCell>
         <mxCell id="t_recipes" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Рецепты (recipes)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: category_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: author_user_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;name&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;description&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;is_system&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;is_favorite&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;servings_count&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;cooking_time_min&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;total_weight_g&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;total_calories&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;total_protein / fat / carbs / fiber&lt;/div&gt;" vertex="1">
-          <mxGeometry height="230" width="285" x="350" y="480" as="geometry" />
+          <mxGeometry height="230" width="285" x="350" y="450" as="geometry" />
         </mxCell>
-        <mxCell id="t_diary" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Дневник питания (diary_entries)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: user_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: product_id (опц.)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: recipe_id (опц.)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;date_iso&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;time_hh_mm&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;meal_type&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;item_type (PRODUCT|RECIPE|QUICK)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;item_name&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;weight_grams&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;calories / protein / fat / carbs / fiber&lt;/div&gt;" vertex="1">
-          <mxGeometry height="220" width="315" x="350" y="60" as="geometry" />
+        <mxCell id="t_diary" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Дневник питания (diary_entries)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: user_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: product_id (опц.)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: recipe_id (опц.)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;date_iso&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;time_hh_mm&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;meal_type (BREAKFAST|LUNCH|DINNER|SNACK)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;item_type (PRODUCT|RECIPE|QUICK)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;item_name&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;weight_grams&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;calories / protein / fat / carbs / fiber&lt;/div&gt;" vertex="1">
+          <mxGeometry height="230" width="320" x="350" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="t_users" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Пользователи (users)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;email (UNIQUE)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;password_hash&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;full_name&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;role (USER | ADMIN)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;gender&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;birth_date_iso&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;height_cm&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;weight_kg&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;target_weight_kg&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;goal&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;activity_level&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;daily_calories_target&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;protein_target_g / fat / carbs&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;water_target_ml&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;meal_distribution_spec&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;onboarding_completed&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;is_active&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;email_digest_enabled&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;notification_prefs_spec&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;created_at_iso&lt;/div&gt;" vertex="1">
-          <mxGeometry height="380" width="280" x="730" y="170" as="geometry" />
+        <mxCell id="t_users" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Пользователи (users)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;email (UNIQUE)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;password_hash&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;full_name&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;role (USER | ADMIN)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;gender&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;birth_date_iso&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;height_cm&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;weight_kg&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;target_weight_kg&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;goal&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;activity_level&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;daily_calories_target&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;protein_target_g / fat / carbs&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;water_target_ml&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;meal_distribution_spec&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;onboarding_completed&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;is_active&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;created_at_iso&lt;/div&gt;" vertex="1">
+          <mxGeometry height="350" width="280" x="740" y="170" as="geometry" />
         </mxCell>
         <mxCell id="t_water" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Трекер воды (water_logs)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: user_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;date_iso&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;amount_ml&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;time_hh_mm&lt;/div&gt;" vertex="1">
-          <mxGeometry height="130" width="250" x="1090" y="40" as="geometry" />
-        </mxCell>
-        <mxCell id="t_activity" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Активности (activity_logs)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: user_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;date_iso&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;time_hh_mm&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;activity_type&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;title&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;duration_min&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;calories_burned&lt;/div&gt;" vertex="1">
-          <mxGeometry height="170" width="250" x="1090" y="210" as="geometry" />
+          <mxGeometry height="130" width="260" x="1100" y="110" as="geometry" />
         </mxCell>
         <mxCell id="t_measures" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Замеры тела (body_measurements)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: user_id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;date_iso&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;weight_kg&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;shoulders_cm / chest_cm&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;arms_cm / waist_cm&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;abdomen_cm / hips_cm / thigh_cm&lt;/div&gt;" vertex="1">
-          <mxGeometry height="160" width="315" x="1090" y="440" as="geometry" />
-        </mxCell>
-        <mxCell id="t_notes" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Заметки дня (daily_notes)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: user_id (UNIQUE c date_iso)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;date_iso&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;sleep_hours&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;energy_level&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;mood&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;note_text&lt;/div&gt;" vertex="1">
-          <mxGeometry height="160" width="295" x="1090" y="650" as="geometry" />
-        </mxCell>
-        <mxCell id="t_fasting" parent="1" style="shape=table;startSize=25;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;strokeWidth=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;spacing=6;fillColor=#ffffff;strokeColor=#334155;" value="&lt;div&gt;&lt;b&gt;Голодание (fasting_sessions)&lt;/b&gt;&lt;/div&gt;&lt;hr&gt;&lt;div style=&quot;text-align: left;&quot;&gt;PK: id&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;FK: user_id (UNIQUE)&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;protocol&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;fasting_hours&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;eating_hours&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;is_active&lt;/div&gt;&lt;div style=&quot;text-align: left;&quot;&gt;started_at_epoch_ms&lt;/div&gt;" vertex="1">
-          <mxGeometry height="160" width="295" x="722.5" y="600" as="geometry" />
+          <mxGeometry height="160" width="315" x="1100" y="340" as="geometry" />
         </mxCell>
         <mxCell id="lr_cat_prod" edge="1" parent="1" source="t_categories" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="t_products">
           <mxGeometry relative="1" as="geometry" />
@@ -44,7 +35,7 @@
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="315" y="110" />
-              <mxPoint x="315" y="520" />
+              <mxPoint x="315" y="510" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -60,8 +51,8 @@
         <mxCell id="lr_user_diary" edge="1" parent="1" source="t_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="t_diary">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="685" y="240" />
-              <mxPoint x="685" y="140" />
+              <mxPoint x="700" y="240" />
+              <mxPoint x="700" y="140" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -79,33 +70,18 @@
         <mxCell id="lr_user_water" edge="1" parent="1" source="t_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="t_water">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1045" y="220" />
-              <mxPoint x="1045" y="100" />
+              <mxPoint x="1055" y="220" />
+              <mxPoint x="1055" y="175" />
             </Array>
           </mxGeometry>
-        </mxCell>
-        <mxCell id="lr_user_act" edge="1" parent="1" source="t_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="t_activity">
-          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="lr_user_meas" edge="1" parent="1" source="t_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="t_measures">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1045" y="420" />
-              <mxPoint x="1045" y="510" />
+              <mxPoint x="1055" y="400" />
+              <mxPoint x="1055" y="420" />
             </Array>
           </mxGeometry>
-        </mxCell>
-        <mxCell id="lr_user_notes" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERmany;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="t_notes">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1045" y="560" />
-              <mxPoint x="1045" y="720" />
-            </Array>
-            <mxPoint x="920" y="550" as="sourcePoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="lr_user_fast" edge="1" parent="1" source="t_users" style="edgeStyle=orthogonalEdgeStyle;endArrow=ERone;startArrow=ERone;endFill=1;startFill=1;strokeWidth=2;strokeColor=#334155;" target="t_fasting">
-          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
