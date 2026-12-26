@@ -1,11 +1,11 @@
 <mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.3.0 Chrome/140.0.7339.249 Electron/38.7.2 Safari/537.36" version="29.3.0" pages="1">
   <diagram id="comp_caloriecalc" name="Component Diagram - CalorieCalc">
-    <mxGraphModel dx="1420" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1180" pageHeight="660" math="0" shadow="0">
+    <mxGraphModel dx="1420" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1230" pageHeight="670" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="pkg_android" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fontSize=14;fontStyle=1;rounded=0;fillColor=#f8fafc;strokeColor=#475569;" value="Мобильное приложение (Android / Kotlin + Jetpack Compose)" vertex="1">
-          <mxGeometry x="30" y="30" width="760" height="585" as="geometry" />
+          <mxGeometry x="30" y="30" width="760" height="600" as="geometry" />
         </mxCell>
         <mxCell id="comp_and_ui" parent="pkg_android" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#ffffff;strokeColor=#334155;strokeWidth=1.4;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«component»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:12px;&quot;&gt;UI-слой (Jetpack Compose)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#334155;&quot;&gt;Auth, Onboarding, DiaryScreen, CatalogScreen, HistoryAnalytics, Profile, AdminScreen&lt;/span&gt;" vertex="1">
           <mxGeometry x="25" y="55" width="335" height="82" as="geometry" />
@@ -66,19 +66,20 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="ext_sqlite" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;spacingLeft=8;spacingRight=8;fillColor=#fefce8;strokeColor=#a16207;strokeWidth=1.5;" value="&lt;span style=&quot;font-size:10px;color:#713f12;&quot;&gt;«database»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13px;&quot;&gt;SQLite (устройство)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#422006;&quot;&gt;Локальный файл БД + DataStore&lt;/span&gt;" vertex="1">
-          <mxGeometry x="865" y="185" width="275" height="100" as="geometry" />
+          <mxGeometry x="920" y="185" width="275" height="100" as="geometry" />
         </mxCell>
         <mxCell id="ext_android_os" parent="1" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#f0fdf4;strokeColor=#166534;strokeWidth=1.4;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«system»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:12px;&quot;&gt;Сервисы ОС Android&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#334155;&quot;&gt;NotificationManager и FileProvider (PDF/CSV)&lt;/span&gt;" vertex="1">
-          <mxGeometry x="865" y="348" width="275" height="86" as="geometry" />
+          <mxGeometry x="920" y="348" width="275" height="86" as="geometry" />
         </mxCell>
         <mxCell id="ext_off" parent="1" style="shape=component;jettyWidth=16;jettyHeight=9;whiteSpace=wrap;html=1;align=center;spacingLeft=20;spacingRight=8;fillColor=#fff7ed;strokeColor=#c2410c;strokeWidth=1.4;" value="&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;«external service»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:12px;&quot;&gt;Open Food Facts API&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#334155;&quot;&gt;Поиск продуктов по названию (HTTPS / JSON)&lt;/span&gt;" vertex="1">
-          <mxGeometry x="865" y="500" width="275" height="86" as="geometry" />
+          <mxGeometry x="920" y="500" width="275" height="86" as="geometry" />
         </mxCell>
-        <mxCell id="e_room_sqlite" edge="1" parent="1" source="comp_and_room" target="ext_sqlite" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endSize=10;strokeWidth=1.4;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=10;" value="SQLite / I-O">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e_room_sqlite" edge="1" parent="1" source="comp_and_room" target="ext_sqlite" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;endSize=10;strokeWidth=1.4;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=10;" value="SQLite / I-O">
+          <mxGeometry relative="1" x="0.72" y="0" as="geometry">
             <Array as="points">
-              <mxPoint x="820" y="543" />
-              <mxPoint x="820" y="235" />
+              <mxPoint x="222" y="610" />
+              <mxPoint x="835" y="610" />
+              <mxPoint x="835" y="235" />
             </Array>
           </mxGeometry>
         </mxCell>

@@ -17,7 +17,7 @@ import ru.zonin.caloriecalc.domain.model.MealType
 import ru.zonin.caloriecalc.domain.model.UserRole
 
 /**
- * Таблица пользователей (`users`), синхронизированная с таблицей пользователей PostgreSQL.
+ * Таблица пользователей (`users`) в локальной базе данных SQLite (Room).
  */
 @Entity(
     tableName = "users",
