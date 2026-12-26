@@ -154,9 +154,7 @@ fun AddFoodToMealSheet(
     val filteredProducts = remember(products, searchQuery, selectedProductCatId) {
         products.filter { item ->
             (selectedProductCatId == null || item.product.categoryId == selectedProductCatId) &&
-                (searchQuery.isBlank() ||
-                    item.product.name.contains(searchQuery, ignoreCase = true) ||
-                    (item.product.barcode?.contains(searchQuery.trim(), ignoreCase = true) == true))
+                (searchQuery.isBlank() || item.product.name.contains(searchQuery, ignoreCase = true))
         }
     }
 
@@ -401,8 +399,8 @@ fun AddFoodToMealSheet(
                                     }
                                 }
                             }
-                            items(externalResults, key = { "ext_${it.barcode}_${it.name}" }) { ext ->
-                                val itemKey = "${ext.barcode}_${ext.name}"
+                            items(externalResults, key = { "ext_${it.name}_${it.caloriesPer100g}_${it.proteinPer100g}_${it.fatPer100g}_${it.carbsPer100g}" }) { ext ->
+                                val itemKey = "${ext.name}_${ext.caloriesPer100g}_${ext.proteinPer100g}"
                                 ExternalOpenFoodFactsCard(
                                     item = ext,
                                     importing = externalImportingKey == itemKey,
@@ -604,7 +602,6 @@ fun AddFoodToMealSheet(
             carbsPer100g = product.carbsPer100g,
             fiberPer100g = product.fiberPer100g,
             servingWeightHintG = null,
-            barcode = product.barcode,
             isVerified = product.isVerified,
             isFavorite = product.id in favoriteProductIds,
             onToggleFavorite = onToggleFavoriteProduct?.let { cb -> { cb(product.id) } },
@@ -638,7 +635,6 @@ fun AddFoodToMealSheet(
             carbsPer100g = recipe.totalCarbs * scale100,
             fiberPer100g = recipe.totalFiber * scale100,
             servingWeightHintG = if (recipe.servingsCount > 1) oneServingG else null,
-            barcode = null,
             isVerified = recipe.isSystem,
             isFavorite = recipe.isFavorite,
             onToggleFavorite = onToggleFavoriteRecipe?.let { cb -> { cb(recipe.id, !recipe.isFavorite) } },
@@ -671,7 +667,6 @@ fun AddFoodToMealSheet(
             carbsPer100g = qEntry.carbs * scale100,
             fiberPer100g = qEntry.fiber * scale100,
             servingWeightHintG = safeWeight,
-            barcode = matchedProd?.barcode,
             isVerified = matchedProd?.isVerified == true,
             isFavorite = matchedProd != null && matchedProd.id in favoriteProductIds,
             onToggleFavorite = {
@@ -779,17 +774,14 @@ private fun PickerEmptyMessage(message: String) {
     )
 }
 
-/** Фильтрует внешние товары, исключая уже добавленные в локальный каталог по штрихкоду или названию. */
+/** Фильтрует внешние товары, исключая уже добавленные в локальный каталог по названию. */
 fun filterUnimportedExternalProducts(
     external: List<OpenFoodFactsProduct>,
     localProducts: List<ProductWithCategory>
 ): List<OpenFoodFactsProduct> {
-    val localBarcodes = localProducts.mapNotNull { it.product.barcode?.trim()?.takeIf(String::isNotBlank) }.toSet()
     val localNames = localProducts.map { it.product.name.trim().lowercase() }.toSet()
     return external.filter { ext ->
-        val code = ext.barcode.trim()
-        val name = ext.name.trim().lowercase()
-        (code.isEmpty() || code !in localBarcodes) && name !in localNames
+        ext.name.trim().lowercase() !in localNames
     }
 }
 
@@ -887,7 +879,6 @@ fun FoodDetailAddSheet(
     carbsPer100g: Double,
     fiberPer100g: Double = 0.0,
     servingWeightHintG: Double? = null,
-    barcode: String? = null,
     isVerified: Boolean = true,
     isFavorite: Boolean? = null,
     onToggleFavorite: (() -> Unit)? = null,
@@ -1135,18 +1126,6 @@ fun FoodDetailAddSheet(
                         Text(
                             text = if (isVerified) "Мы проверили этот продукт" else "Open Food Facts",
                             style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-                if (!barcode.isNullOrBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Text(
-                            text = "Штрихкод: $barcode",
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
                 }

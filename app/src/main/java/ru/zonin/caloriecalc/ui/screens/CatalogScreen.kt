@@ -314,8 +314,8 @@ fun CatalogScreen(
                                 }
                             }
                         }
-                        items(externalResults, key = { "cat_ext_${it.barcode}_${it.name}" }) { ext ->
-                            val itemKey = "${ext.barcode}_${ext.name}"
+                        items(externalResults, key = { "cat_ext_${it.name}_${it.caloriesPer100g}_${it.proteinPer100g}_${it.fatPer100g}_${it.carbsPer100g}" }) { ext ->
+                            val itemKey = "${ext.name}_${ext.caloriesPer100g}_${ext.proteinPer100g}"
                             ExternalOpenFoodFactsCard(
                                 item = ext,
                                 importing = externalImportingKey == itemKey,
@@ -493,7 +493,6 @@ fun CatalogScreen(
             carbsPer100g = product.carbsPer100g,
             fiberPer100g = product.fiberPer100g,
             servingWeightHintG = null,
-            barcode = product.barcode,
             isVerified = product.isVerified,
             isFavorite = product.id in catalogState.favoriteProductIds,
             onToggleFavorite = { onToggleFavoriteProduct(product.id) },
@@ -523,7 +522,6 @@ fun CatalogScreen(
             carbsPer100g = recipe.totalCarbs * scale,
             fiberPer100g = recipe.totalFiber * scale,
             servingWeightHintG = if (recipe.servingsCount > 1) oneServing else null,
-            barcode = null,
             isVerified = recipe.isSystem,
             isFavorite = recipe.isFavorite,
             onToggleFavorite = { onToggleFavorite(recipe.id, !recipe.isFavorite) },
@@ -858,8 +856,7 @@ fun RecipeBuilderDialog(
             if (ingredientSearch.isNotBlank()) {
                 val q = ingredientSearch.trim()
                 allProducts.filter {
-                    it.product.name.contains(q, ignoreCase = true) ||
-                        (it.product.barcode?.contains(q, ignoreCase = true) == true)
+                    it.product.name.contains(q, ignoreCase = true)
                 }
             } else {
                 when (ingPickerTab) {
@@ -969,8 +966,8 @@ fun RecipeBuilderDialog(
                                     }
                                 }
                             }
-                            items(ingExtResults, key = { "ing_ext_${it.barcode}_${it.name}" }) { ext ->
-                                val key = "${ext.barcode}_${ext.name}"
+                            items(ingExtResults, key = { "ing_ext_${it.name}_${it.caloriesPer100g}_${it.proteinPer100g}_${it.fatPer100g}_${it.carbsPer100g}" }) { ext ->
+                                val key = "${ext.name}_${ext.caloriesPer100g}_${ext.proteinPer100g}"
                                 ExternalOpenFoodFactsCard(
                                     item = ext,
                                     importing = ingExtImportingKey == key,

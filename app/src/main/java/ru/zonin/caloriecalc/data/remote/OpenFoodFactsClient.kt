@@ -9,7 +9,6 @@ import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
-import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Url
 import java.util.concurrent.ConcurrentHashMap
@@ -18,10 +17,9 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
 /**
- * Продукт, полученный из открытого REST API Open Food Facts по штрихкоду или поиску по названию.
+ * Продукт, полученный из открытого REST API Open Food Facts по поиску по названию.
  */
 data class OpenFoodFactsProduct(
-    val barcode: String,
     val name: String,
     val caloriesPer100g: Double,
     val proteinPer100g: Double,
@@ -33,12 +31,6 @@ data class OpenFoodFactsProduct(
 )
 
 private interface OpenFoodFactsApi {
-    @GET("api/v2/product/{barcode}.json")
-    suspend fun getProduct(
-        @Path("barcode") barcode: String,
-        @Query("fields") fields: String = "code,status,product"
-    ): Response<JsonObject>
-
     @GET
     suspend fun searchALicious(
         @Url fullUrl: String,
@@ -89,22 +81,6 @@ object OpenFoodFactsClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(OpenFoodFactsApi::class.java)
-    }
-
-    /** Ищет продукт в Open Food Facts по штрихкоду и возвращает нормализованные КБЖУ на 100 г. */
-    suspend fun fetchByBarcode(barcode: String): OpenFoodFactsProduct? {
-        val clean = barcode.trim().filter { it.isLetterOrDigit() }
-        if (clean.length < 4) return null
-        return try {
-            val res = api.getProduct(clean)
-            if (!res.isSuccessful) return null
-            val body = res.body() ?: return null
-            parseProductJson(clean, body)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (_: Throwable) {
-            null
-        }
     }
 
     /** Ищет продукты в Open Food Facts по названию (Search-a-licious с fallback на `ru.openfoodfacts.org`). */
@@ -159,11 +135,11 @@ object OpenFoodFactsClient {
         val result = mutableListOf<OpenFoodFactsProduct>()
         for (el in products) {
             if (!el.isJsonObject) continue
-            val item = parseProductObject(fallbackBarcode = null, product = el.asJsonObject) ?: continue
+            val item = parseProductObject(el.asJsonObject) ?: continue
             if (item.caloriesPer100g == 0.0 && item.proteinPer100g == 0.0 && item.fatPer100g == 0.0 && item.carbsPer100g == 0.0) {
                 continue
             }
-            val key = if (item.barcode.isNotBlank()) "B:${item.barcode}" else "N:${item.name.lowercase()}"
+            val key = "${item.name.lowercase()}|${item.caloriesPer100g}|${item.proteinPer100g}|${item.fatPer100g}|${item.carbsPer100g}"
             if (seen.add(key)) {
                 result += item
             }
@@ -171,15 +147,7 @@ object OpenFoodFactsClient {
         return result
     }
 
-    /** Разбирает JSON-ответ Open Food Facts (`status == 1`) в структуру КБЖУ на 100 г. */
-    fun parseProductJson(barcode: String, root: JsonObject): OpenFoodFactsProduct? {
-        val status = root.get("status")?.takeIf { !it.isJsonNull }?.asInt ?: 0
-        if (status != 1) return null
-        val product = root.getAsJsonObject("product") ?: return null
-        return parseProductObject(barcode, product)
-    }
-
-    private fun parseProductObject(fallbackBarcode: String?, product: JsonObject): OpenFoodFactsProduct? {
+    private fun parseProductObject(product: JsonObject): OpenFoodFactsProduct? {
         fun optStr(obj: JsonObject, key: String): String? =
             obj.get(key)?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asString?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -188,14 +156,13 @@ object OpenFoodFactsClient {
                 .getOrNull()
                 ?.takeIf { it.isFinite() && it >= 0.0 }
 
-        val code = optStr(product, "code") ?: fallbackBarcode.orEmpty()
         val brand = extractBrand(product.get("brands"))
         val rawName = optStr(product, "product_name_ru")
             ?: optStr(product, "product_name")
             ?: optStr(product, "generic_name_ru")
             ?: optStr(product, "generic_name")
             ?: brand
-            ?: if (code.isNotBlank()) "Продукт $code" else return null
+            ?: return null
 
         val cleanName = decodeHtmlEntities(rawName).replace(Regex("\\s+"), " ").trim()
         val fullName = if (!brand.isNullOrBlank() && !cleanName.contains(brand, ignoreCase = true) && cleanName.length < 65) {
@@ -222,7 +189,6 @@ object OpenFoodFactsClient {
         val categoryName = resolveRussianCategoryName(product.getAsJsonArray("categories_tags"), fullName)
 
         return OpenFoodFactsProduct(
-            barcode = code,
             name = fullName,
             caloriesPer100g = round1(rawKcal.coerceIn(0.0, 950.0)),
             proteinPer100g = round1(rawProt.coerceIn(0.0, 100.0)),

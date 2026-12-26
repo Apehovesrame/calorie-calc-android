@@ -451,19 +451,8 @@ class CalorieRepository(
     private suspend fun upsertImportedExternalProduct(
         ext: OpenFoodFactsProduct
     ): ProductEntity {
-        val cleanBarcode = ext.barcode.trim().takeIf { it.isNotEmpty() }
-        if (cleanBarcode != null) {
-            productDao.findByBarcode(cleanBarcode)?.let { return it }
-        }
         val cleanName = ext.name.trim()
-        productDao.findByNameIgnoreCase(cleanName)?.let { existing ->
-            if (cleanBarcode != null && existing.barcode.isNullOrBlank()) {
-                val updated = existing.copy(barcode = cleanBarcode)
-                productDao.updateProduct(updated)
-                return updated
-            }
-            return existing
-        }
+        productDao.findByNameIgnoreCase(cleanName)?.let { return it }
 
         val catId = resolveOrCreateProductCategoryId(ext.categoryName)
         val entity = ProductEntity(
@@ -475,7 +464,7 @@ class CalorieRepository(
             carbsPer100g = ext.carbsPer100g,
             fiberPer100g = ext.fiberPer100g,
             defaultServingG = ext.defaultServingG.coerceIn(1, 2000),
-            barcode = cleanBarcode,
+            barcode = null,
             isVerified = false
         )
         val insertedId = productDao.insertProduct(entity)

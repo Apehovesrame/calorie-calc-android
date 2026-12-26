@@ -1,56 +1,9 @@
 package ru.zonin.caloriecalc.data.remote
 
-import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Test
 
-class OpenFoodFactsAndStepsTest {
-
-    @Test
-    fun parseOpenFoodFactsProductParsesMacrosAndRussianName() {
-        val json = """
-            {
-              "status": 1,
-              "product": {
-                "product_name": "Oatmeal",
-                "product_name_ru": "Овсяные хлопья",
-                "brands": "Геркулес",
-                "serving_quantity": 50,
-                "nutriments": {
-                  "energy-kcal_100g": 352.4,
-                  "proteins_100g": 12.3,
-                  "fat_100g": 6.2,
-                  "carbohydrates_100g": 61.8,
-                  "fiber_100g": 8.0
-                }
-              }
-            }
-        """.trimIndent()
-        val parsed = OpenFoodFactsClient.parseProductJson(
-            "4607025390011",
-            JsonParser.parseString(json).asJsonObject
-        )
-        assertNotNull(parsed)
-        assertEquals("Овсяные хлопья (Геркулес)", parsed!!.name)
-        assertEquals(352.4, parsed.caloriesPer100g, 0.1)
-        assertEquals(12.3, parsed.proteinPer100g, 0.1)
-        assertEquals(6.2, parsed.fatPer100g, 0.1)
-        assertEquals(61.8, parsed.carbsPer100g, 0.1)
-        assertEquals(8.0, parsed.fiberPer100g, 0.1)
-        assertEquals(50, parsed.defaultServingG)
-    }
-
-    @Test
-    fun parseOpenFoodFactsReturnsNullWhenProductNotFound() {
-        val json = """{"status": 0}"""
-        val parsed = OpenFoodFactsClient.parseProductJson(
-            "0000000000000",
-            JsonParser.parseString(json).asJsonObject
-        )
-        assertNull(parsed)
-    }
+class OpenFoodFactsTest {
 
     @Test
     fun parseOpenFoodFactsSearchFiltersInvalidAndMapsRussianCategory() {
@@ -106,6 +59,6 @@ class OpenFoodFactsAndStepsTest {
         assertEquals(1, parsedHits.size)
         assertEquals("Пельмени \"Домашние\" (Мираторг)", parsedHits.first().name)
         assertEquals("Готовые блюда", parsedHits.first().categoryName)
-        assertEquals("4640106724316", parsedHits.first().barcode)
+        assertEquals(320.0, parsedHits.first().caloriesPer100g, 0.1)
     }
 }
