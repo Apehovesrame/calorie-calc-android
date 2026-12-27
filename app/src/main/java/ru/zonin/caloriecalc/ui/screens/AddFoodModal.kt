@@ -603,6 +603,7 @@ fun AddFoodToMealSheet(
             fiberPer100g = product.fiberPer100g,
             servingWeightHintG = null,
             isVerified = product.isVerified,
+            sourceLabel = resolveProductSourceLabel(product),
             isFavorite = product.id in favoriteProductIds,
             onToggleFavorite = onToggleFavoriteProduct?.let { cb -> { cb(product.id) } },
             onConfirm = { targetMealChoice, grams ->
@@ -636,6 +637,7 @@ fun AddFoodToMealSheet(
             fiberPer100g = recipe.totalFiber * scale100,
             servingWeightHintG = if (recipe.servingsCount > 1) oneServingG else null,
             isVerified = recipe.isSystem,
+            sourceLabel = if (recipe.isSystem) "Мы проверили этот рецепт" else "Ваш рецепт",
             isFavorite = recipe.isFavorite,
             onToggleFavorite = onToggleFavoriteRecipe?.let { cb -> { cb(recipe.id, !recipe.isFavorite) } },
             onConfirm = { targetMealChoice, grams ->
@@ -668,6 +670,7 @@ fun AddFoodToMealSheet(
             fiberPer100g = qEntry.fiber * scale100,
             servingWeightHintG = safeWeight,
             isVerified = matchedProd?.isVerified == true,
+            sourceLabel = matchedProd?.let { resolveProductSourceLabel(it) } ?: "Быстрая запись",
             isFavorite = matchedProd != null && matchedProd.id in favoriteProductIds,
             onToggleFavorite = {
                 if (matchedProd != null) {
@@ -861,6 +864,13 @@ fun ExternalOpenFoodFactsCard(
     }
 }
 
+/** Определяет подпись источника продукта для карточки добавления. */
+internal fun resolveProductSourceLabel(product: ProductEntity): String = when {
+    product.isVerified -> "Мы проверили этот продукт"
+    product.createdByUserId != null -> "Добавлено вами"
+    else -> "Open Food Facts"
+}
+
 /**
  * Подробная карточка продукта/блюда с живым пересчётом КБЖУ от выбранной граммовки,
  * выбором приёма пищи, избранным и детализацией нутриентов.
@@ -880,6 +890,7 @@ fun FoodDetailAddSheet(
     fiberPer100g: Double = 0.0,
     servingWeightHintG: Double? = null,
     isVerified: Boolean = true,
+    sourceLabel: String? = null,
     isFavorite: Boolean? = null,
     onToggleFavorite: (() -> Unit)? = null,
     onConfirm: (MealType, Double) -> Unit,
@@ -1112,19 +1123,25 @@ fun FoodDetailAddSheet(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                 ) {
+                    val resolvedSourceText = sourceLabel ?: if (isVerified) "Мы проверили этот продукт" else "Open Food Facts"
+                    val sourceIcon = when {
+                        isVerified -> Icons.Rounded.CheckCircleOutline
+                        resolvedSourceText == "Open Food Facts" -> Icons.Rounded.CloudDownload
+                        else -> Icons.Rounded.Bolt
+                    }
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            Icons.Rounded.CheckCircleOutline,
+                            sourceIcon,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = if (isVerified) "Мы проверили этот продукт" else "Open Food Facts",
+                            text = resolvedSourceText,
                             style = MaterialTheme.typography.labelLarge
                         )
                     }

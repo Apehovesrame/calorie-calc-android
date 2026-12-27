@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -20,6 +21,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -137,11 +139,15 @@ fun CalorieCalcApp(
     }
 
     CalorieCalcTheme(themeMode = session.settings.themeMode) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
         if (session.isInitializing) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            return@CalorieCalcTheme
+            return@Surface
         }
 
         val currentUser = session.currentUser
@@ -152,7 +158,7 @@ fun CalorieCalcApp(
                 onRegister = { name, email, pass -> appViewModel.register(name, email, pass) },
                 onQuickDemoLogin = { role -> appViewModel.quickDemoLogin(role) }
             )
-            return@CalorieCalcTheme
+            return@Surface
         }
 
         if (!currentUser.onboardingCompleted || session.forceSurveyMode) {
@@ -173,7 +179,7 @@ fun CalorieCalcApp(
                     )
                 }
             )
-            return@CalorieCalcTheme
+            return@Surface
         }
 
         val destinations = remember(currentUser.role) {
@@ -426,6 +432,7 @@ fun CalorieCalcApp(
                     onDismiss = { showGuideSheet = false }
                 )
             }
+        }
         }
     }
 }

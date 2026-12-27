@@ -494,6 +494,7 @@ fun CatalogScreen(
             fiberPer100g = product.fiberPer100g,
             servingWeightHintG = null,
             isVerified = product.isVerified,
+            sourceLabel = resolveProductSourceLabel(product),
             isFavorite = product.id in catalogState.favoriteProductIds,
             onToggleFavorite = { onToggleFavoriteProduct(product.id) },
             onConfirm = { targetMeal, grams ->
@@ -523,6 +524,7 @@ fun CatalogScreen(
             fiberPer100g = recipe.totalFiber * scale,
             servingWeightHintG = if (recipe.servingsCount > 1) oneServing else null,
             isVerified = recipe.isSystem,
+            sourceLabel = if (recipe.isSystem) "Мы проверили этот рецепт" else "Ваш рецепт",
             isFavorite = recipe.isFavorite,
             onToggleFavorite = { onToggleFavorite(recipe.id, !recipe.isFavorite) },
             onConfirm = { targetMeal, grams ->
