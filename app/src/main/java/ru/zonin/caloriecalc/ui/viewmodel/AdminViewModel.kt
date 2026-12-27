@@ -139,7 +139,16 @@ class AdminViewModel(private val repository: CalorieRepository) : ViewModel() {
         }
     }
 
-    fun updateUserRoleAndStatus(userId: Long, role: UserRole, isActive: Boolean) {
+    fun updateUserRoleAndStatus(
+        userId: Long,
+        role: UserRole,
+        isActive: Boolean,
+        currentAdminId: Long = -1L
+    ) {
+        if (userId == currentAdminId && (role != UserRole.ADMIN || !isActive)) {
+            statusFlow.value = "Нельзя забрать права или заблокировать свой текущий аккаунт"
+            return
+        }
         viewModelScope.launch {
             repository.updateUserRoleAndStatus(userId, role, isActive)
             statusFlow.value = "Права пользователя обновлены"

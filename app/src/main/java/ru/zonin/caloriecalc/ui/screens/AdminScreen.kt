@@ -219,16 +219,20 @@ fun AdminScreen(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val isSelf = user.id == currentAdmin.id
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(user.fullName, style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            text = if (isSelf) "${user.fullName} (Вы)" else user.fullName,
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
                                         Text(user.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    if (user.id != currentAdmin.id) {
+                                    if (!isSelf) {
                                         IconButton(onClick = { onDeleteUser(user.id) }) {
                                             Icon(Icons.Rounded.DeleteOutline, contentDescription = "Удалить", tint = MaterialTheme.colorScheme.error)
                                         }
@@ -236,24 +240,32 @@ fun AdminScreen(
                                 }
 
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        UserRole.entries.forEach { role ->
-                                            FilterChip(
-                                                selected = user.role == role,
-                                                onClick = { onUpdateUserRoleAndStatus(user.id, role, user.isActive) },
-                                                label = { Text(role.displayName) }
-                                            )
-                                        }
+                                    UserRole.entries.forEach { role ->
+                                        FilterChip(
+                                            selected = user.role == role,
+                                            enabled = !isSelf,
+                                            onClick = { onUpdateUserRoleAndStatus(user.id, role, user.isActive) },
+                                            label = { Text(role.displayName, maxLines = 1, softWrap = false) }
+                                        )
                                     }
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Активен", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            text = "Активен",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Switch(
                                             checked = user.isActive,
+                                            enabled = !isSelf,
                                             onCheckedChange = { active ->
                                                 onUpdateUserRoleAndStatus(user.id, user.role, active)
                                             }

@@ -414,7 +414,7 @@ fun CalorieCalcApp(
                                     onDeleteProduct = { adminViewModel.deleteProduct(it) },
                                     onAddCategory = { adminViewModel.addProductCategory(it) },
                                     onUpdateUserRoleAndStatus = { uid, role, active ->
-                                        adminViewModel.updateUserRoleAndStatus(uid, role, active)
+                                        adminViewModel.updateUserRoleAndStatus(uid, role, active, currentUser.id)
                                     },
                                     onDeleteUser = { uid -> adminViewModel.deleteUser(uid, currentUser.id) },
                                     onSqlQueryChange = { adminViewModel.setSqlQueryText(it) },
